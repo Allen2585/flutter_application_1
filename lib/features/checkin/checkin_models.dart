@@ -607,7 +607,7 @@ class SteadfastStore extends ChangeNotifier {
   int _consecutiveMissedDays = 0;
   int _quoteIndex = 0;
   int _localIdCounter = 1;
-
+  bool _isPasswordRecovery = false;
   Duration _nightUnlockDuration = _defaultNightCooldown;
   DateTime? _nightUnlockAt;
 
@@ -641,7 +641,7 @@ class SteadfastStore extends ChangeNotifier {
   int get currentDay => _currentDay;
   int get streakDays => _streakDays;
   int get consecutiveMissedDays => _consecutiveMissedDays;
-
+  bool get isPasswordRecovery => _isPasswordRecovery;
   List<CheckInEntry> get entries => List.unmodifiable(_entries);
   List<MissedDaySurvey> get missedSurveys => List.unmodifiable(_missedSurveys);
   List<PaymentCardRecord> get savedCards => List.unmodifiable(_savedCards);
@@ -741,7 +741,14 @@ class SteadfastStore extends ChangeNotifier {
     _authSub = SupabaseSync.authStateChanges?.listen((authState) {
       final event = authState.event;
       final user = authState.session?.user;
-
+      if (event == AuthChangeEvent.passwordRecovery && user != null) {
+        _isDemoMode = false;
+        _isSignedIn = true;
+        _isPasswordRecovery = true;
+        _applyBasicAuthUser(user);
+        notifyListeners();
+        return;
+      }
       if (event == AuthChangeEvent.signedOut) {
         if (!_isDemoMode && _isSignedIn) {
           _clearSessionState();
@@ -765,7 +772,7 @@ class SteadfastStore extends ChangeNotifier {
 
   void _applyBasicAuthUser(User user) {
     final meta = user.userMetadata ?? const {};
-    final fullName = (meta['full_name'] as String?)?.trim();
+    final fullName = ((meta['full_name'] ?? meta['name']) as String?)?.trim();
     final phone = (meta['phone'] as String?)?.trim();
     final faithRaw = meta['faith'] as String?;
 
@@ -964,6 +971,7 @@ class SteadfastStore extends ChangeNotifier {
     _countdownTimer = null;
     _hydratedUserId = null;
     _isSignedIn = false;
+    _isPasswordRecovery = false;
     _isDemoMode = false;
     _isAdmin = false;
     _isAccountLocked = false;
@@ -1934,6 +1942,84 @@ class SteadfastStore extends ChangeNotifier {
       );
     }
     notifyListeners();
+  }
+
+  Future<String?> sendPasswordReset(String email) async {
+    final emailError = SteadfastValidators.validateEmail(email);
+    if (emailError != null) return emailError;
+
+    final normalizedEmail = email.trim().toLowerCase();
+    if (!SupabaseSync.isReady) {
+      return 'Supabase is not initialized yet.';
+    }
+
+    try {
+      await SupabaseSync.resetPasswordForEmail(normalizedEmail);
+      _recordEvent(
+        stage: ValidationStage.signIn,
+        status: ValidationStatus.info,
+        userEmail: normalizedEmail,
+        title: 'Password Reset Requested',
+        summary: 'Sent recovery link to $normalizedEmail.',
+        details: {'Backend': 'Supabase Auth'},
+        forceCloudLog: true,
+      );
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not send reset email right now. Check your connection.';
+    }
+  }
+
+  Future<String?> completePasswordReset({
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final passwordError = SteadfastValidators.validatePassword(newPassword);
+    final matchError = newPassword == confirmPassword
+        ? null
+        : 'Passwords do not match.';
+    final firstError = passwordError ?? matchError;
+    if (firstError != null) return firstError;
+
+    try {
+      await SupabaseSync.updatePassword(newPassword);
+      _isPasswordRecovery = false;
+      _recordEvent(
+        stage: ValidationStage.signIn,
+        status: ValidationStatus.passed,
+        userEmail: _userProfile.email,
+        title: 'Password Updated',
+        summary: 'Password reset completed via recovery link.',
+        details: {'Backend': 'Supabase Auth'},
+      );
+      await hydrateFromSupabase();
+      notifyListeners();
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not update password right now. Try again.';
+    }
+  }
+
+  Future<String?> signInWithGoogle() async {
+    if (!SupabaseSync.isReady) {
+      return 'Supabase is not initialized yet.';
+    }
+    try {
+      final launched = await SupabaseSync.signInWithGoogle();
+      if (!launched) {
+        return 'Could not open Google Sign-In. Please try again.';
+      }
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Google Sign-In failed to launch. Check your connection.';
+    }
   }
 
   @override

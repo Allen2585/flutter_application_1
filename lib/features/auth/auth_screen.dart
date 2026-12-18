@@ -52,6 +52,31 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
+  Future<void> _handleForgotPassword() async {
+    FocusScope.of(context).unfocus();
+    final error = await widget.store.sendPasswordReset(_emailCtrl.text);
+    if (!mounted) return;
+    setState(() => _errorMessage = error);
+    if (error == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Reset link sent! Check your email inbox and spam folder.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    FocusScope.of(context).unfocus();
+    final error = await widget.store.signInWithGoogle();
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _errorMessage = error);
+    }
+  }
+
   Future<void> _handleSubmit() async {
     FocusScope.of(context).unfocus();
 
@@ -267,6 +292,31 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
                         ),
+                        if (!_isSignUp) ...[
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _handleForgotPassword,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Forgot password?',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.emeraldBright,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         if (_isSignUp) ...[
                           const SizedBox(height: AppSpacing.sm),
                           TextField(
@@ -352,6 +402,30 @@ class _AuthScreenState extends State<AuthScreen> {
                               child: Divider(color: AppColors.border),
                             ),
                           ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        OutlinedButton.icon(
+                          onPressed: _handleGoogleSignIn,
+                          icon: const Icon(
+                            Icons.g_mobiledata_rounded,
+                            size: 28,
+                          ),
+                          label: const Text(
+                            'Continue with Google',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            side: const BorderSide(color: AppColors.border),
+                            minimumSize: const Size.fromHeight(48),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         OutlinedButton.icon(

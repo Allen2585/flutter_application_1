@@ -50,6 +50,9 @@ class _SteadfastAppState extends State<SteadfastApp> {
       home: ListenableBuilder(
         listenable: _store,
         builder: (context, _) {
+          if (_store.isPasswordRecovery) {
+            return _ResetPasswordView(store: _store);
+          }
           if (!_store.isSignedIn) {
             return AuthScreen(store: _store);
           }
@@ -2142,5 +2145,143 @@ class _RingProgressPainter extends CustomPainter {
   bool shouldRepaint(covariant _RingProgressPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.progressColor != progressColor;
+  }
+}
+
+class _ResetPasswordView extends StatefulWidget {
+  const _ResetPasswordView({required this.store});
+  final SteadfastStore store;
+
+  @override
+  State<_ResetPasswordView> createState() => _ResetPasswordViewState();
+}
+
+class _ResetPasswordViewState extends State<_ResetPasswordView> {
+  final TextEditingController _passwordCtrl = TextEditingController();
+  final TextEditingController _confirmCtrl = TextEditingController();
+  String? _errorMessage;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveNewPassword() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSaving = true;
+      _errorMessage = null;
+    });
+
+    final error = await widget.store.completePasswordReset(
+      newPassword: _passwordCtrl.text,
+      confirmPassword: _confirmCtrl.text,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      _errorMessage = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: _SurfaceCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Icon(
+                      Icons.lock_reset_rounded,
+                      color: AppColors.emeraldBright,
+                      size: 40,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Set a New Password',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Use at least 8 characters with both letters and numbers.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: _passwordCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'New password',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _confirmCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm new password',
+                      ),
+                    ),
+                    if (_errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorMessage!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.rose,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.emerald,
+                        foregroundColor: AppColors.background,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: _isSaving ? null : _saveNewPassword,
+                      child: _isSaving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Update Password',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: widget.store.signOut,
+                      child: const Text(
+                        'Cancel & Sign Out',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

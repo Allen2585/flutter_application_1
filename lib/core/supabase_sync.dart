@@ -446,4 +446,40 @@ class SupabaseSync {
       debugPrint('Supabase clearValidationEvents failed: $e');
     }
   }
+  // ── Password Reset & Google Sign-In ────────────────────────────────────────
+
+  static const String mobileRedirectUrl = 'io.steadfast.app://login-callback';
+
+  static String? get _redirectUrl =>
+      kIsWeb ? Uri.base.origin : mobileRedirectUrl;
+
+  static Future<void> resetPasswordForEmail(String email) async {
+    final client = _client;
+    if (client == null) {
+      throw const AuthException('Supabase is not initialized yet.');
+    }
+    await client.auth.resetPasswordForEmail(
+      email.trim().toLowerCase(),
+      redirectTo: _redirectUrl,
+    );
+  }
+
+  static Future<UserResponse> updatePassword(String newPassword) async {
+    final client = _client;
+    if (client == null) {
+      throw const AuthException('Supabase is not initialized yet.');
+    }
+    return client.auth.updateUser(UserAttributes(password: newPassword));
+  }
+
+  static Future<bool> signInWithGoogle() async {
+    final client = _client;
+    if (client == null) {
+      throw const AuthException('Supabase is not initialized yet.');
+    }
+    return client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: _redirectUrl,
+    );
+  }
 }
