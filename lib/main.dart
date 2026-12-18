@@ -4,14 +4,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_theme.dart';
+import 'core/supabase_sync.dart';
 import 'features/account/account_screen.dart';
 import 'features/account/admin_inbox_screen.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/checkin/celebration_overlay.dart';
 import 'features/checkin/checkin_models.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SupabaseSync.initialize();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

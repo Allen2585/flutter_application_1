@@ -52,12 +52,12 @@ class _AuthScreenState extends State<AuthScreen> {
     });
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     FocusScope.of(context).unfocus();
 
     final String? error;
     if (_isSignUp) {
-      error = widget.store.signUp(
+      error = await widget.store.signUp(
         fullName: _fullNameCtrl.text,
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
@@ -67,7 +67,7 @@ class _AuthScreenState extends State<AuthScreen> {
         acceptedTerms: _acceptedTerms,
       );
     } else {
-      error = widget.store.signIn(
+      error = await widget.store.signIn(
         email: _emailCtrl.text,
         password: _passwordCtrl.text,
       );

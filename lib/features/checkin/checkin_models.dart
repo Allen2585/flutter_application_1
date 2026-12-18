@@ -1,112 +1,231 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_theme.dart';
+import '../../core/supabase_sync.dart';
 
 enum CheckInPeriod {
   morning(
+    'morning',
     'Morning Check-In',
-    'Start grounded & set intent',
+    'Anchor your focus for the day ahead.',
     Icons.wb_sunny_rounded,
   ),
   night(
+    'night',
     'Night Check-In',
-    'Reflect & close your day strong',
+    'Review your day honestly before rest.',
     Icons.nightlight_round,
   );
 
-  const CheckInPeriod(this.label, this.subtitle, this.icon);
+  const CheckInPeriod(this.dbValue, this.label, this.subtitle, this.icon);
+  final String dbValue;
   final String label;
   final String subtitle;
   final IconData icon;
+
+  static CheckInPeriod fromDb(String? value) {
+    return value == 'night' ? CheckInPeriod.night : CheckInPeriod.morning;
+  }
 }
 
-enum DayOutcome { complete, partial, missed }
-
 enum MoodOption {
-  great('Strong', Icons.sentiment_very_satisfied_rounded, Color(0xFF34D399)),
-  steady('Steady', Icons.sentiment_satisfied_rounded, Color(0xFF10B981)),
-  neutral('Okay', Icons.sentiment_neutral_rounded, Color(0xFFF59E0B)),
-  uneasy('Restless', Icons.sentiment_dissatisfied_rounded, Color(0xFFFB7185)),
-  heavy('Heavy', Icons.cloud_outlined, Color(0xFF94A3B8));
+  steady('Steady', Icons.sentiment_satisfied_rounded, AppColors.emeraldBright),
+  grateful('Grateful', Icons.favorite_rounded, Color(0xFF38BDF8)),
+  hopeful('Hopeful', Icons.wb_twilight_rounded, AppColors.amber),
+  tempted('Tempted', Icons.warning_amber_rounded, Color(0xFFFB923C)),
+  stressed('Stressed', Icons.bolt_rounded, AppColors.rose),
+  tired('Tired', Icons.bedtime_rounded, AppColors.slateMissed);
 
   const MoodOption(this.label, this.icon, this.color);
   final String label;
   final IconData icon;
   final Color color;
+
+  static MoodOption fromDb(String? value) {
+    if (value == null) return MoodOption.steady;
+    final lower = value.toLowerCase();
+    for (final m in MoodOption.values) {
+      if (m.name.toLowerCase() == lower || m.label.toLowerCase() == lower) {
+        return m;
+      }
+    }
+    return MoodOption.steady;
+  }
 }
+
+enum DayOutcome { complete, partial, missed }
 
 enum FaithTradition {
   christianity(
     'Christianity',
-    'Grace, renewal, and daily strength.',
-    'Strength grows in honest surrender—take this hour faithfully, one step at a time.',
+    'Scripture-rooted accountability & grace',
+    'Start today anchored: ask for strength for just this morning, not the whole month. '
+        'Honesty in small moments protects consistency in hard ones.',
   ),
   islam(
     'Islam',
-    'Patience (sabr), intention, and mercy.',
-    'Every small restraint done with sincerity builds lasting discipline and peace of heart.',
+    'Sabr, tawbah & daily remembrance',
+    'Renew your niyyah (intention) this morning. Consistency in small righteous habits '
+        'builds steadiness of heart through every urge.',
   ),
   judaism(
     'Judaism',
-    'Teshuvah, reflection, and renewal.',
-    'Returning to the right path is always open today. Guard your attention and honor your progress.',
-  ),
-  hinduism(
-    'Hinduism',
-    'Self-mastery, clarity, and steady mind.',
-    'Calm the restless mind through steady practice—your choices today shape tomorrow’s clarity.',
+    'Teshuvah, reflection & daily discipline',
+    'Meet today with honest self-accounting. Returning quickly after any stumble is strength, '
+        'not weakness—begin fresh with clear purpose.',
   ),
   buddhism(
     'Buddhism',
-    'Mindfulness, non-attachment, compassion.',
-    'Observe the urge like a passing cloud without chasing it. Breathe, notice, and let it pass.',
+    'Mindfulness, non-attachment & clarity',
+    'Notice urges as passing weather rather than commands. Pause, take three slow breaths, '
+        'and choose your next action with calm awareness.',
   ),
-  sikhism(
-    'Sikhism',
-    'Courage, humility, and inner focus.',
-    'Walk forward with steady remembrance and honest discipline—each check-in protects your peace.',
+  hinduism(
+    'Hinduism',
+    'Self-mastery, dharma & steady focus',
+    'A calm mind grows through daily practice. Honor your commitment one deliberate hour at a time '
+        'and release restlessness through breath and focus.',
   ),
-  traditional(
-    'Traditional / Ancestral',
-    'Wisdom, honor, and community grounding.',
-    'Stand firm in who you are becoming—your daily discipline honors both yourself and those ahead.',
-  ),
-  mindfulness(
-    'Spiritual / Mindfulness',
-    'Purpose, presence, and calm awareness.',
-    'You are not your impulses. Pause for three breaths, observe the feeling, and choose wisely.',
+  secular(
+    'Secular / Mindfulness',
+    'Evidence-based habits & self-honesty',
+    'Urges peak and pass within minutes when observed without acting. Name what triggered the pull, '
+        'step away from the cue, and protect your next 15 minutes.',
   );
 
   const FaithTradition(this.label, this.subtitle, this.dailyReflection);
   final String label;
   final String subtitle;
   final String dailyReflection;
+
+  static FaithTradition fromDb(String? value) {
+    if (value == null) return FaithTradition.christianity;
+    final lower = value.toLowerCase();
+    for (final f in FaithTradition.values) {
+      if (f.name.toLowerCase() == lower || f.label.toLowerCase() == lower) {
+        return f;
+      }
+    }
+    return FaithTradition.christianity;
+  }
 }
 
 enum ValidationStage {
-  signUp('Sign Up', Icons.person_add_alt_1_rounded),
-  signIn('Sign In', Icons.login_rounded),
-  signOut('Sign Out', Icons.logout_rounded),
-  profileEdit('Profile Edit', Icons.manage_accounts_rounded),
-  settings('App Settings', Icons.settings_rounded),
-  survey('Check-In Survey', Icons.assignment_turned_in_rounded),
-  missedSurvey('Missed Survey', Icons.cloud_outlined),
-  paymentCard('Payment Card', Icons.credit_card_rounded);
+  signUp('sign_up', 'Sign Up', Icons.person_add_alt_1_rounded),
+  signIn('sign_in', 'Sign In', Icons.login_rounded),
+  signOut('sign_out', 'Sign Out', Icons.logout_rounded),
+  profileEdit('profile_edit', 'Profile Edit', Icons.manage_accounts_rounded),
+  settings('settings', 'App Settings', Icons.settings_rounded),
+  survey('survey', 'Check-In Survey', Icons.assignment_turned_in_rounded),
+  missedSurvey('missed_survey', 'Missed Survey', Icons.cloud_outlined),
+  paymentCard('payment_card', 'Payment Card', Icons.credit_card_rounded);
 
-  const ValidationStage(this.label, this.icon);
+  const ValidationStage(this.dbValue, this.label, this.icon);
+  final String dbValue;
   final String label;
   final IconData icon;
+
+  static ValidationStage fromDb(String? value) {
+    for (final s in ValidationStage.values) {
+      if (s.dbValue == value) return s;
+    }
+    return ValidationStage.profileEdit;
+  }
 }
 
 enum ValidationStatus {
-  passed('Validated', Color(0xFF34D399)),
-  warning('Warning', Color(0xFFF59E0B)),
-  failed('Failed', Color(0xFFF43F5E)),
-  info('Updated', Color(0xFF38BDF8));
+  passed('passed', 'Validated', AppColors.emeraldBright),
+  warning('warning', 'Warning', AppColors.amber),
+  failed('failed', 'Failed', AppColors.rose),
+  info('info', 'Updated', Color(0xFF38BDF8));
 
-  const ValidationStatus(this.label, this.color);
+  const ValidationStatus(this.dbValue, this.label, this.color);
+  final String dbValue;
   final String label;
   final Color color;
+
+  static ValidationStatus fromDb(String? value) {
+    for (final s in ValidationStatus.values) {
+      if (s.dbValue == value) return s;
+    }
+    return ValidationStatus.info;
+  }
+}
+
+class CheckInEntry {
+  const CheckInEntry({
+    required this.id,
+    required this.dayNumber,
+    required this.period,
+    required this.mood,
+    required this.stayedClean,
+    required this.urgeLevel,
+    required this.triggers,
+    required this.note,
+    required this.timestamp,
+  });
+
+  final String id;
+  final int dayNumber;
+  final CheckInPeriod period;
+  final MoodOption mood;
+  final bool stayedClean;
+  final int urgeLevel;
+  final List<String> triggers;
+  final String note;
+  final DateTime timestamp;
+}
+
+class MissedDaySurvey {
+  const MissedDaySurvey({
+    required this.id,
+    required this.dayNumber,
+    required this.reason,
+    required this.note,
+    required this.timestamp,
+  });
+
+  final String id;
+  final int dayNumber;
+  final String reason;
+  final String note;
+  final DateTime timestamp;
+}
+
+class DailyQuote {
+  const DailyQuote({
+    required this.tag,
+    required this.text,
+    required this.author,
+  });
+
+  final String tag;
+  final String text;
+  final String author;
+}
+
+class EbookItem {
+  const EbookItem({
+    required this.title,
+    required this.author,
+    required this.category,
+    required this.chapterLabel,
+    required this.progress,
+    required this.isOwned,
+    required this.priceLabel,
+  });
+
+  final String title;
+  final String author;
+  final String category;
+  final String chapterLabel;
+  final double progress;
+  final bool isOwned;
+  final String priceLabel;
 }
 
 class UserProfile {
@@ -117,8 +236,7 @@ class UserProfile {
     required this.bio,
     required this.goal,
     required this.faith,
-    required this.createdAt,
-    required this.isEmailVerified,
+    this.isEmailVerified = false,
   });
 
   final String fullName;
@@ -127,7 +245,6 @@ class UserProfile {
   final String bio;
   final String goal;
   final FaithTradition faith;
-  final DateTime createdAt;
   final bool isEmailVerified;
 
   String get initials {
@@ -136,8 +253,12 @@ class UserProfile {
         .split(RegExp(r'\s+'))
         .where((p) => p.isNotEmpty)
         .toList();
-    if (parts.isEmpty) return 'ST';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    if (parts.isEmpty) return 'SM';
+    if (parts.length == 1) {
+      return parts.first
+          .substring(0, math.min(2, parts.first.length))
+          .toUpperCase();
+    }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
@@ -148,7 +269,6 @@ class UserProfile {
     String? bio,
     String? goal,
     FaithTradition? faith,
-    DateTime? createdAt,
     bool? isEmailVerified,
   }) {
     return UserProfile(
@@ -158,7 +278,6 @@ class UserProfile {
       bio: bio ?? this.bio,
       goal: goal ?? this.goal,
       faith: faith ?? this.faith,
-      createdAt: createdAt ?? this.createdAt,
       isEmailVerified: isEmailVerified ?? this.isEmailVerified,
     );
   }
@@ -166,13 +285,13 @@ class UserProfile {
 
 class AppSettings {
   const AppSettings({
-    required this.pushNotifications,
-    required this.morningReminder,
-    required this.nightReminder,
-    required this.soundAndHaptics,
-    required this.showDailyQuote,
-    required this.privacyBlurEnabled,
-    required this.requireAppPin,
+    this.pushNotifications = true,
+    this.morningReminder = const TimeOfDay(hour: 7, minute: 0),
+    this.nightReminder = const TimeOfDay(hour: 21, minute: 30),
+    this.soundAndHaptics = true,
+    this.showDailyQuote = true,
+    this.privacyBlurEnabled = false,
+    this.requireAppPin = false,
   });
 
   final bool pushNotifications;
@@ -216,7 +335,6 @@ class PaymentCardRecord {
     required this.isDefault,
     required this.verificationStatus,
     required this.processorRef,
-    required this.addedAt,
   });
 
   final String id;
@@ -229,7 +347,6 @@ class PaymentCardRecord {
   final bool isDefault;
   final String verificationStatus;
   final String processorRef;
-  final DateTime addedAt;
 
   String get formattedExpiry {
     final mm = expiryMonth.toString().padLeft(2, '0');
@@ -237,9 +354,9 @@ class PaymentCardRecord {
     return '$mm/$yy';
   }
 
-  PaymentCardRecord copyWith({bool? isDefault}) {
+  PaymentCardRecord copyWith({String? id, bool? isDefault}) {
     return PaymentCardRecord(
-      id: id,
+      id: id ?? this.id,
       cardholderName: cardholderName,
       brand: brand,
       last4: last4,
@@ -249,7 +366,6 @@ class PaymentCardRecord {
       isDefault: isDefault ?? this.isDefault,
       verificationStatus: verificationStatus,
       processorRef: processorRef,
-      addedAt: addedAt,
     );
   }
 }
@@ -257,68 +373,51 @@ class PaymentCardRecord {
 class ValidationEvent {
   const ValidationEvent({
     required this.id,
+    required this.timestamp,
     required this.stage,
     required this.status,
+    required this.userEmail,
     required this.title,
     required this.summary,
-    required this.userEmail,
-    required this.timestamp,
     required this.details,
   });
 
   final String id;
+  final DateTime timestamp;
   final ValidationStage stage;
   final ValidationStatus status;
+  final String userEmail;
   final String title;
   final String summary;
-  final String userEmail;
-  final DateTime timestamp;
   final Map<String, String> details;
 }
 
 class CardValidationResult {
-  const CardValidationResult({
-    required this.success,
-    required this.message,
-    this.card,
-  });
+  const CardValidationResult({required this.success, required this.message});
 
   final bool success;
   final String message;
-  final PaymentCardRecord? card;
 }
 
 class SteadfastValidators {
   const SteadfastValidators._();
 
-  static String digitsOnly(String input) => input.replaceAll(RegExp(r'\D'), '');
+  static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static final RegExp _nonDigit = RegExp(r'\D');
+
+  static String digitsOnly(String input) => input.replaceAll(_nonDigit, '');
 
   static String? validateFullName(String value) {
     final trimmed = value.trim();
-    if (trimmed.length < 2) {
-      return 'Enter your full name (at least 2 characters).';
-    }
+    if (trimmed.isEmpty) return 'Enter your full name.';
+    if (trimmed.length < 2) return 'Name must be at least 2 characters.';
     return null;
   }
 
   static String? validateEmail(String value) {
     final trimmed = value.trim();
-    final emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
-    if (!emailPattern.hasMatch(trimmed)) {
-      return 'Enter a valid email address.';
-    }
-    return null;
-  }
-
-  static String? validatePassword(String value) {
-    if (value.length < 8) {
-      return 'Password must be at least 8 characters.';
-    }
-    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(value);
-    final hasDigit = RegExp(r'\d').hasMatch(value);
-    if (!hasLetter || !hasDigit) {
-      return 'Password must include both letters and numbers.';
-    }
+    if (trimmed.isEmpty) return 'Enter your email address.';
+    if (!_emailPattern.hasMatch(trimmed)) return 'Enter a valid email address.';
     return null;
   }
 
@@ -327,7 +426,16 @@ class SteadfastValidators {
     if (trimmed.isEmpty) return null;
     final digits = digitsOnly(trimmed);
     if (digits.length < 7 || digits.length > 15) {
-      return 'Enter a valid phone number (7–15 digits) or leave blank.';
+      return 'Enter a valid phone number (7–15 digits).';
+    }
+    return null;
+  }
+
+  static String? validatePassword(String value) {
+    if (value.length < 8) return 'Password must be at least 8 characters.';
+    if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
+        !RegExp(r'\d').hasMatch(value)) {
+      return 'Include both letters and numbers.';
     }
     return null;
   }
@@ -335,10 +443,19 @@ class SteadfastValidators {
   static String detectCardBrand(String rawNumber) {
     final digits = digitsOnly(rawNumber);
     if (digits.startsWith('4')) return 'Visa';
-    if (RegExp(r'^(5[1-5]|2[2-7])').hasMatch(digits)) return 'Mastercard';
-    if (RegExp(r'^3[47]').hasMatch(digits)) return 'American Express';
-    if (RegExp(r'^(506|6500|5078)').hasMatch(digits)) return 'Verve';
-    if (digits.startsWith('6')) return 'Discover';
+    if (digits.startsWith('34') || digits.startsWith('37')) {
+      return 'American Express';
+    }
+    if (digits.length >= 2) {
+      final prefix2 = int.tryParse(digits.substring(0, 2)) ?? 0;
+      if (prefix2 >= 51 && prefix2 <= 55) return 'Mastercard';
+    }
+    if (digits.length >= 4) {
+      final prefix4 = int.tryParse(digits.substring(0, 4)) ?? 0;
+      if (prefix4 >= 2221 && prefix4 <= 2720) return 'Mastercard';
+      if (digits.startsWith('6011')) return 'Discover';
+    }
+    if (digits.startsWith('65')) return 'Discover';
     return 'Card';
   }
 
@@ -346,368 +463,606 @@ class SteadfastValidators {
     final digits = digitsOnly(rawNumber);
     if (digits.length < 13 || digits.length > 19) return false;
     var sum = 0;
-    var alternate = false;
+    var doubleDigit = false;
     for (var i = digits.length - 1; i >= 0; i--) {
-      var n = digits.codeUnitAt(i) - 48;
-      if (n < 0 || n > 9) return false;
-      if (alternate) {
-        n *= 2;
-        if (n > 9) n -= 9;
+      var digit = digits.codeUnitAt(i) - 48;
+      if (doubleDigit) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
       }
-      sum += n;
-      alternate = !alternate;
+      sum += digit;
+      doubleDigit = !doubleDigit;
     }
     return sum % 10 == 0;
   }
 
-  static ({int month, int year})? parseExpiry(String input) {
-    final match = RegExp(r'^(\d{2})/(\d{2})$').firstMatch(input.trim());
-    if (match == null) return null;
-    final month = int.tryParse(match.group(1)!);
-    final shortYear = int.tryParse(match.group(2)!);
-    if (month == null || shortYear == null) return null;
-    if (month < 1 || month > 12) return null;
-    return (month: month, year: 2000 + shortYear);
+  static (int month, int year)? parseExpiry(String rawExpiry) {
+    final digits = digitsOnly(rawExpiry);
+    if (digits.length != 4) return null;
+    final month = int.tryParse(digits.substring(0, 2));
+    final yy = int.tryParse(digits.substring(2, 4));
+    if (month == null || yy == null || month < 1 || month > 12) return null;
+    return (month, 2000 + yy);
   }
 
-  static bool isValidExpiry(String input) {
-    final parsed = parseExpiry(input);
+  static bool isValidExpiry(String rawExpiry) {
+    final parsed = parseExpiry(rawExpiry);
     if (parsed == null) return false;
+    final (month, year) = parsed;
     final now = DateTime.now();
-    if (parsed.year < now.year) return false;
-    if (parsed.year == now.year && parsed.month < now.month) return false;
-    return true;
+    return year > now.year || (year == now.year && month >= now.month);
   }
 
   static bool isValidCvv(String rawCvv, {required String brand}) {
     final digits = digitsOnly(rawCvv);
-    if (brand == 'American Express') return digits.length == 4;
-    return digits.length == 3;
+    final expected = brand == 'American Express' ? 4 : 3;
+    return digits.length == expected;
   }
 }
 
-class CheckInEntry {
-  const CheckInEntry({
-    required this.id,
-    required this.dayNumber,
-    required this.timestamp,
-    required this.period,
-    required this.mood,
-    required this.stayedClean,
-    required this.urgeLevel,
-    required this.triggers,
-    required this.note,
-  });
-
-  final String id;
-  final int dayNumber;
-  final DateTime timestamp;
-  final CheckInPeriod period;
-  final MoodOption mood;
-  final bool stayedClean;
-  final int urgeLevel;
-  final List<String> triggers;
-  final String note;
-}
-
-class MissedDaySurvey {
-  const MissedDaySurvey({
-    required this.id,
-    required this.dayNumber,
-    required this.timestamp,
-    required this.reason,
-    required this.note,
-  });
-
-  final String id;
-  final int dayNumber;
-  final DateTime timestamp;
-  final String reason;
-  final String note;
-}
-
-class QuoteItem {
-  const QuoteItem({
-    required this.text,
-    required this.author,
-    required this.tag,
-  });
-
-  final String text;
-  final String author;
-  final String tag;
-}
-
-class BookItem {
-  const BookItem({
-    required this.id,
-    required this.title,
-    required this.author,
-    required this.category,
-    required this.isPaid,
-    required this.priceLabel,
-    required this.isOwned,
-    required this.chapterLabel,
-    required this.progress,
-  });
-
-  final String id;
-  final String title;
-  final String author;
-  final String category;
-  final bool isPaid;
-  final String priceLabel;
-  final bool isOwned;
-  final String chapterLabel;
-  final double progress;
-}
-
 class SteadfastStore extends ChangeNotifier {
+  SteadfastStore() {
+    _initSupabaseListener();
+  }
+
   static const int totalCommitmentDays = 30;
   static const int maxConsecutiveMissedDays = 10;
-  static const Duration defaultEveningCooldown = Duration(hours: 12);
+  static const Duration _defaultNightCooldown = Duration(hours: 12);
 
   static const List<String> availableTriggers = [
-    'Stress',
+    'Late night scrolling',
+    'Stress / anxiety',
     'Boredom',
-    'Late night',
-    'Social cue',
     'Loneliness',
+    'Social media',
     'Fatigue',
+    'Conflict',
   ];
 
   static const List<String> missedReasons = [
-    'I forgot to check in',
-    'My day got too busy',
-    'Feeling overwhelmed',
-    'I slipped and felt discouraged',
-    'Device or battery issue',
+    'Forgot / busy schedule',
+    'Felt stressed or overwhelmed',
+    'Low energy or poor sleep',
+    'Traveling / routine changed',
+    'Slipped and avoided checking in',
+    'Other',
   ];
-
-  static const List<QuoteItem> quotes = [
-    QuoteItem(
-      text: 'Discipline is choosing between what you want now and what you want most.',
-      author: 'Abraham Lincoln',
-      tag: 'SELF-CONTROL',
-    ),
-    QuoteItem(
-      text: 'You do not need to win the whole year today—just win this morning and tonight.',
+  static const List<DailyQuote> _quotes = [
+    DailyQuote(
+      tag: 'DISCIPLINE',
+      text: 'Small honest choices repeated morning and night outlast grand promises made once.',
       author: 'Steadfast Daily',
-      tag: 'COMMITMENT',
     ),
-    QuoteItem(
-      text: 'Small honest moments repeated daily build unshakeable strength.',
+    DailyQuote(
+      tag: 'CLARITY',
+      text: 'You do not have to win the next 30 days today—only the hour right in front of you.',
       author: 'Steadfast Daily',
-      tag: 'HABIT',
     ),
-    QuoteItem(
-      text: 'Between stimulus and response there is a space. In that space lies your freedom.',
-      author: 'Viktor Frankl',
-      tag: 'AWARENESS',
+    DailyQuote(
+      tag: 'HONESTY',
+      text: 'Naming a trigger out loud strips away half its power before it becomes a habit.',
+      author: 'Steadfast Daily',
     ),
-    QuoteItem(
-      text: 'An urge feels loud for ten minutes, then fades. Protect those ten minutes.',
-      author: 'Recovery Principle',
-      tag: 'URGE SURFING',
+    DailyQuote(
+      tag: 'RECOVERY',
+      text: 'Progress is built by returning quickly after friction, never by hiding from the log.',
+      author: 'Steadfast Daily',
     ),
   ];
 
-  static const List<BookItem> catalogBooks = [
-    BookItem(
-      id: 'b1',
-      title: 'Quiet the Storm Within',
-      author: 'E. Mercer',
-      category: 'Mindset',
-      isPaid: false,
-      priceLabel: 'Free',
-      isOwned: true,
-      chapterLabel: 'Chapter 3 · Page 42',
+  static const List<EbookItem> catalogBooks = [
+    EbookItem(
+      title: 'Rooted for 30 Days',
+      author: 'Daniel Okafor',
+      category: 'Habit Reset',
+      chapterLabel: 'Chapter 3 · Night Routines',
       progress: 0.42,
-    ),
-    BookItem(
-      id: 'b2',
-      title: 'Thirty Mornings of Mastery',
-      author: 'D. Okafor',
-      category: 'Discipline',
-      isPaid: true,
-      priceLabel: r'$4.99',
       isOwned: true,
-      chapterLabel: 'Chapter 5 · Page 88',
-      progress: 0.64,
-    ),
-    BookItem(
-      id: 'b3',
-      title: 'Breaking the Loop',
-      author: 'Dr. S. Patel',
-      category: 'Recovery',
-      isPaid: true,
-      priceLabel: r'$6.99',
-      isOwned: false,
-      chapterLabel: 'Not started',
-      progress: 0.0,
-    ),
-    BookItem(
-      id: 'b4',
-      title: 'Stillness Before Sleep',
-      author: 'M. Holloway',
-      category: 'Evening',
-      isPaid: false,
       priceLabel: 'Free',
+    ),
+    EbookItem(
+      title: 'Quiet the Urge',
+      author: 'Amara Mensah',
+      category: 'Mindfulness',
+      chapterLabel: 'Chapter 1 · Naming Cues',
+      progress: 0.15,
       isOwned: true,
-      chapterLabel: 'Chapter 1 · Page 9',
-      progress: 0.12,
+      priceLabel: 'Owned',
+    ),
+    EbookItem(
+      title: 'Rebuilding Focus',
+      author: 'Samuel Adeyemi',
+      category: 'Discipline',
+      chapterLabel: 'Preview Available',
+      progress: 0.0,
+      isOwned: false,
+      priceLabel: r'$4.99',
+    ),
+    EbookItem(
+      title: 'Evening Peace Journal',
+      author: 'Grace Nwosu',
+      category: 'Reflection',
+      chapterLabel: 'Preview Available',
+      progress: 0.0,
+      isOwned: false,
+      priceLabel: r'$2.99',
     ),
   ];
 
-  // --- Session, profile, settings, cards, and validation logs ---
-  // Milestone 1 stores these in memory only; Milestone 2 moves them to Supabase.
-  bool isSignedIn = false;
   final Map<String, String> _demoCredentials = {};
+  final Map<String, Future<String?>> _pendingCardIds = {};
+  final math.Random _rng = math.Random.secure();
 
-  UserProfile userProfile = UserProfile(
+  StreamSubscription<AuthState>? _authSub;
+  Timer? _countdownTimer;
+  String? _hydratedUserId;
+  bool _isHydrating = false;
+
+  bool _isSignedIn = false;
+  bool _isDemoMode = false;
+  bool _isAdmin = false;
+  bool _isAccountLocked = false;
+  int _currentDay = 1;
+  int _streakDays = 0;
+  int _consecutiveMissedDays = 0;
+  int _quoteIndex = 0;
+  int _localIdCounter = 1;
+
+  Duration _nightUnlockDuration = _defaultNightCooldown;
+  DateTime? _nightUnlockAt;
+
+  UserProfile _userProfile = const UserProfile(
     fullName: 'Steadfast Member',
-    email: 'demo@steadfast.app',
+    email: 'member@steadfast.local',
     phone: '',
     bio: 'Building daily discipline one morning and night at a time.',
     goal: 'Complete my first 30 days clean and consistent.',
     faith: FaithTradition.christianity,
-    createdAt: DateTime.now(),
-    isEmailVerified: false,
   );
 
-  AppSettings settings = const AppSettings(
-    pushNotifications: true,
-    morningReminder: TimeOfDay(hour: 7, minute: 0),
-    nightReminder: TimeOfDay(hour: 21, minute: 30),
-    soundAndHaptics: true,
-    showDailyQuote: true,
-    privacyBlurEnabled: false,
-    requireAppPin: false,
-  );
+  AppSettings _settings = const AppSettings();
+  final List<CheckInEntry> _entries = [];
+  final List<MissedDaySurvey> _missedSurveys = [];
+  final List<PaymentCardRecord> _savedCards = [];
+  final List<ValidationEvent> _validationEvents = [];
 
-  final List<PaymentCardRecord> savedCards = [];
-  final List<ValidationEvent> validationEvents = [];
+  // ── Getters ────────────────────────────────────────────────────────────────
 
-  // --- Core 30-day check-in state ---
-  int currentDay = 1;
-  int streakDays = 0;
-  int consecutiveMissedDays = 0;
-  int _quoteIndex = 0;
+  bool get isSignedIn => _isSignedIn;
+  bool get isDemoMode => _isDemoMode;
+  bool get isAdmin => _isAdmin;
+  bool get isCloudMode =>
+      !_isDemoMode && SupabaseSync.isReady && SupabaseSync.currentUser != null;
+  bool get isAccountLocked => _isAccountLocked;
+  UserProfile get userProfile => _userProfile;
+  AppSettings get settings => _settings;
+  TimeOfDay get morningReminder => _settings.morningReminder;
+  FaithTradition get faith => _userProfile.faith;
+  int get currentDay => _currentDay;
+  int get streakDays => _streakDays;
+  int get consecutiveMissedDays => _consecutiveMissedDays;
 
-  bool morningDone = false;
-  bool nightDone = false;
-  bool _countedFullDayToday = false;
+  List<CheckInEntry> get entries => List.unmodifiable(_entries);
+  List<MissedDaySurvey> get missedSurveys => List.unmodifiable(_missedSurveys);
+  List<PaymentCardRecord> get savedCards => List.unmodifiable(_savedCards);
+  List<ValidationEvent> get validationEvents =>
+      List.unmodifiable(_validationEvents);
 
-  Duration eveningCooldown = defaultEveningCooldown;
-  Duration _activeCooldownTotal = defaultEveningCooldown;
-  DateTime? nightUnlockAt;
-  Timer? _countdownTimer;
+  int get totalSurveyResponses => _entries.length + _missedSurveys.length;
 
-  final List<CheckInEntry> entries = [];
-  final List<MissedDaySurvey> missedSurveys = [];
+  int get passedValidationCount => _validationEvents
+      .where((e) => e.status == ValidationStatus.passed)
+      .length;
 
-  // --- Backward-compatible getters ---
-  FaithTradition get faith => userProfile.faith;
-  TimeOfDay get morningReminder => settings.morningReminder;
-  TimeOfDay get nightReminder => settings.nightReminder;
+  int get failedValidationCount => _validationEvents
+      .where((e) => e.status == ValidationStatus.failed)
+      .length;
 
-  QuoteItem get activeQuote => quotes[_quoteIndex % quotes.length];
-  bool get isAccountLocked => consecutiveMissedDays >= maxConsecutiveMissedDays;
+  bool get morningDone => isCompleted(CheckInPeriod.morning);
+  bool get nightDone => isCompleted(CheckInPeriod.night);
+
   int get completedTodayCount => (morningDone ? 1 : 0) + (nightDone ? 1 : 0);
 
-  List<BookItem> get purchasedVaultBooks =>
-      catalogBooks.where((b) => b.isPaid && b.isOwned).toList();
+  bool get isNightWaitingOnMorning => !nightDone && !morningDone;
 
-  BookItem get activeReadingBook => catalogBooks.first;
-
-  int get failedValidationCount =>
-      validationEvents.where((e) => e.status == ValidationStatus.failed).length;
-
-  int get passedValidationCount =>
-      validationEvents.where((e) => e.status == ValidationStatus.passed).length;
-
-  int get totalSurveyResponses => entries.length + missedSurveys.length;
-
-  DayOutcome get todayOutcome {
-    if (morningDone && nightDone) return DayOutcome.complete;
-    if (morningDone || nightDone) return DayOutcome.partial;
-    return DayOutcome.missed;
+  bool get isNightWaitingOnCountdown {
+    if (!morningDone || nightDone || _nightUnlockAt == null) return false;
+    return DateTime.now().isBefore(_nightUnlockAt!);
   }
 
-  Duration get nightTimeRemaining {
-    final unlockAt = nightUnlockAt;
-    if (!morningDone || nightDone || unlockAt == null) return Duration.zero;
+  bool get isNightUnlocked =>
+      morningDone && !nightDone && !isNightWaitingOnCountdown;
+
+  Duration get _remainingNightCountdown {
+    final unlockAt = _nightUnlockAt;
+    if (unlockAt == null) return Duration.zero;
     final diff = unlockAt.difference(DateTime.now());
     return diff.isNegative ? Duration.zero : diff;
   }
 
-  bool get isNightWaitingOnMorning => !morningDone && !nightDone;
-
-  bool get isNightWaitingOnCountdown =>
-      morningDone && !nightDone && nightTimeRemaining > Duration.zero;
-
-  bool get isNightUnlocked =>
-      morningDone && !nightDone && nightTimeRemaining <= Duration.zero;
-
   String get formattedNightCountdown {
-    final remaining = nightTimeRemaining;
-    if (remaining <= Duration.zero) return '00:00:00';
-    final hours = remaining.inHours.toString().padLeft(2, '0');
-    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
-    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
-    return '$hours:$minutes:$seconds';
+    final d = _remainingNightCountdown;
+    final hh = d.inHours.toString().padLeft(2, '0');
+    final mm = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final ss = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$hh:$mm:$ss';
   }
 
   double get nightUnlockProgress {
-    if (!morningDone) return 0.0;
-    if (isNightUnlocked || nightDone) return 1.0;
-    final totalMs = _activeCooldownTotal.inMilliseconds;
+    if (nightDone || isNightUnlocked) return 1.0;
+    final unlockAt = _nightUnlockAt;
+    if (unlockAt == null) return 0.0;
+    final totalMs = _nightUnlockDuration.inMilliseconds;
     if (totalMs <= 0) return 1.0;
-    final remainingMs = nightTimeRemaining.inMilliseconds.clamp(0, totalMs);
-    return (1.0 - (remainingMs / totalMs)).clamp(0.0, 1.0);
+    final elapsedMs = totalMs - _remainingNightCountdown.inMilliseconds;
+    return (elapsedMs / totalMs).clamp(0.0, 1.0);
   }
 
-  bool canCheckIn(CheckInPeriod period) {
-    if (isAccountLocked) return false;
-    if (period == CheckInPeriod.morning) return !morningDone;
-    return isNightUnlocked;
+  DayOutcome get todayOutcome {
+    if (completedTodayCount == 2) return DayOutcome.complete;
+    if (completedTodayCount == 1) return DayOutcome.partial;
+    return DayOutcome.missed;
   }
 
-  bool isCompleted(CheckInPeriod period) =>
-      period == CheckInPeriod.morning ? morningDone : nightDone;
+  DailyQuote get activeQuote => _quotes[_quoteIndex % _quotes.length];
 
-  void _logEvent({
-    required ValidationStage stage,
-    required ValidationStatus status,
-    required String title,
-    required String summary,
-    required Map<String, String> details,
-    String? emailOverride,
-  }) {
-    validationEvents.insert(
-      0,
-      ValidationEvent(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        stage: stage,
-        status: status,
-        title: title,
-        summary: summary,
-        userEmail: emailOverride ?? userProfile.email,
-        timestamp: DateTime.now(),
-        details: Map.unmodifiable(details),
-      ),
+  EbookItem get activeReadingBook => catalogBooks.first;
+
+  List<EbookItem> get purchasedVaultBooks =>
+      catalogBooks.where((b) => b.isOwned).toList();
+
+  bool isCompleted(CheckInPeriod period) {
+    return _entries.any(
+      (e) => e.dayNumber == _currentDay && e.period == period,
     );
   }
 
-  String _formatTimeOfDay(TimeOfDay t) {
-    final hour = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
-    final minute = t.minute.toString().padLeft(2, '0');
-    final suffix = t.period == DayPeriod.am ? 'AM' : 'PM';
-    return '$hour:$minute $suffix';
+  bool canCheckIn(CheckInPeriod period) {
+    if (_isAccountLocked) return false;
+    return switch (period) {
+      CheckInPeriod.morning => !morningDone,
+      CheckInPeriod.night => isNightUnlocked,
+    };
   }
 
-  // --- Auth actions ---
-  String? signUp({
+  // ── Lifecycle & Cloud Sync ─────────────────────────────────────────────────
+
+  void _initSupabaseListener() {
+    if (!SupabaseSync.isReady) return;
+
+    final existingUser = SupabaseSync.currentUser;
+    if (existingUser != null) {
+      _isSignedIn = true;
+      _isDemoMode = false;
+      _applyBasicAuthUser(existingUser);
+      unawaited(hydrateFromSupabase());
+    }
+
+    _authSub = SupabaseSync.authStateChanges?.listen((authState) {
+      final event = authState.event;
+      final user = authState.session?.user;
+
+      if (event == AuthChangeEvent.signedOut) {
+        if (!_isDemoMode && _isSignedIn) {
+          _clearSessionState();
+          notifyListeners();
+        }
+        return;
+      }
+
+      if ((event == AuthChangeEvent.signedIn ||
+              event == AuthChangeEvent.tokenRefreshed) &&
+          user != null &&
+          !_isDemoMode) {
+        if (_hydratedUserId != user.id && !_isHydrating) {
+          _isSignedIn = true;
+          _applyBasicAuthUser(user);
+          unawaited(hydrateFromSupabase());
+        }
+      }
+    });
+  }
+
+  void _applyBasicAuthUser(User user) {
+    final meta = user.userMetadata ?? const {};
+    final fullName = (meta['full_name'] as String?)?.trim();
+    final phone = (meta['phone'] as String?)?.trim();
+    final faithRaw = meta['faith'] as String?;
+
+    _userProfile = _userProfile.copyWith(
+      fullName: (fullName != null && fullName.isNotEmpty)
+          ? fullName
+          : (user.email?.split('@').first ?? _userProfile.fullName),
+      email: user.email ?? _userProfile.email,
+      phone: phone ?? _userProfile.phone,
+      faith: faithRaw != null
+          ? FaithTradition.fromDb(faithRaw)
+          : _userProfile.faith,
+      isEmailVerified: user.emailConfirmedAt != null,
+    );
+  }
+
+  Future<void> refreshFromCloud() async {
+    if (!isCloudMode) return;
+    await hydrateFromSupabase();
+  }
+
+  Future<void> hydrateFromSupabase() async {
+    final user = SupabaseSync.currentUser;
+    if (!SupabaseSync.isReady || user == null || _isDemoMode) return;
+    if (_isHydrating) return;
+
+    _isHydrating = true;
+    try {
+      final results = await Future.wait<dynamic>([
+        SupabaseSync.fetchProfile(),
+        SupabaseSync.fetchSettings(),
+        SupabaseSync.fetchCheckIns(),
+        SupabaseSync.fetchMissedSurveys(),
+        SupabaseSync.fetchPaymentMethods(),
+      ]);
+
+      final profileRow = results[0] as Map<String, dynamic>?;
+      final settingsRow = results[1] as Map<String, dynamic>?;
+      final checkInRows = results[2] as List<dynamic>;
+      final missedRows = results[3] as List<dynamic>;
+      final cardRows = results[4] as List<dynamic>;
+
+      if (profileRow != null) {
+        _userProfile = UserProfile(
+          fullName:
+              (profileRow['full_name'] as String?) ?? _userProfile.fullName,
+          email:
+              (profileRow['email'] as String?) ??
+              (user.email ?? _userProfile.email),
+          phone: (profileRow['phone'] as String?) ?? '',
+          bio: (profileRow['bio'] as String?) ?? '',
+          goal: (profileRow['goal'] as String?) ?? '',
+          faith: FaithTradition.fromDb(profileRow['faith'] as String?),
+          isEmailVerified: user.emailConfirmedAt != null,
+        );
+        _isAdmin = profileRow['is_admin'] == true;
+        _currentDay = ((profileRow['current_day'] as num?)?.toInt() ?? 1).clamp(
+          1,
+          totalCommitmentDays,
+        );
+        _streakDays = math.max(
+          0,
+          (profileRow['streak_days'] as num?)?.toInt() ?? 0,
+        );
+        _consecutiveMissedDays =
+            ((profileRow['consecutive_missed_days'] as num?)?.toInt() ?? 0)
+                .clamp(0, maxConsecutiveMissedDays);
+        _isAccountLocked = profileRow['is_account_locked'] == true;
+
+        final unlockRaw = profileRow['night_unlock_at'] as String?;
+        _nightUnlockAt = unlockRaw == null
+            ? null
+            : DateTime.tryParse(unlockRaw)?.toLocal();
+        _nightUnlockDuration = _defaultNightCooldown;
+      }
+
+      if (settingsRow != null) {
+        _settings = AppSettings(
+          pushNotifications: settingsRow['push_notifications'] == true,
+          morningReminder: TimeOfDay(
+            hour: ((settingsRow['morning_reminder_hour'] as num?)?.toInt() ?? 7)
+                .clamp(0, 23),
+            minute:
+                ((settingsRow['morning_reminder_minute'] as num?)?.toInt() ?? 0)
+                    .clamp(0, 59),
+          ),
+          nightReminder: TimeOfDay(
+            hour: ((settingsRow['night_reminder_hour'] as num?)?.toInt() ?? 21)
+                .clamp(0, 23),
+            minute:
+                ((settingsRow['night_reminder_minute'] as num?)?.toInt() ?? 30)
+                    .clamp(0, 59),
+          ),
+          soundAndHaptics: settingsRow['sound_and_haptics'] != false,
+          showDailyQuote: settingsRow['show_daily_quote'] != false,
+          privacyBlurEnabled: settingsRow['privacy_blur_enabled'] == true,
+          requireAppPin: settingsRow['require_app_pin'] == true,
+        );
+      }
+
+      _entries
+        ..clear()
+        ..addAll(
+          checkInRows.map((row) {
+            final rawTriggers = row['triggers'];
+            final triggers = rawTriggers is List
+                ? rawTriggers.map((e) => e.toString()).toList()
+                : <String>[];
+            return CheckInEntry(
+              id: (row['id'] as String?) ?? _nextLocalId('ci'),
+              dayNumber: (row['day_number'] as num?)?.toInt() ?? 1,
+              period: CheckInPeriod.fromDb(row['period'] as String?),
+              mood: MoodOption.fromDb(row['mood'] as String?),
+              stayedClean: row['stayed_clean'] != false,
+              urgeLevel: (row['urge_level'] as num?)?.toInt() ?? 1,
+              triggers: triggers,
+              note: (row['note'] as String?) ?? '',
+              timestamp: _parseDateTime(row['created_at']),
+            );
+          }),
+        );
+
+      _missedSurveys
+        ..clear()
+        ..addAll(
+          missedRows.map(
+            (row) => MissedDaySurvey(
+              id: (row['id'] as String?) ?? _nextLocalId('ms'),
+              dayNumber: (row['day_number'] as num?)?.toInt() ?? 1,
+              reason: (row['reason'] as String?) ?? '',
+              note: (row['note'] as String?) ?? '',
+              timestamp: _parseDateTime(row['created_at']),
+            ),
+          ),
+        );
+
+      _savedCards
+        ..clear()
+        ..addAll(
+          cardRows.map(
+            (row) => PaymentCardRecord(
+              id: (row['id'] as String?) ?? _nextLocalId('card'),
+              cardholderName: (row['cardholder_name'] as String?) ?? '',
+              brand: (row['brand'] as String?) ?? 'Card',
+              last4: (row['last4'] as String?) ?? '0000',
+              expiryMonth: (row['expiry_month'] as num?)?.toInt() ?? 1,
+              expiryYear: (row['expiry_year'] as num?)?.toInt() ?? 2030,
+              billingEmail: (row['billing_email'] as String?) ?? '',
+              isDefault: row['is_default'] == true,
+              verificationStatus:
+                  (row['verification_status'] as String?) ?? 'Validated',
+              processorRef: (row['processor_ref'] as String?) ?? '',
+            ),
+          ),
+        );
+
+      if (_isAdmin) {
+        final eventRows = await SupabaseSync.fetchValidationEvents();
+        _validationEvents
+          ..clear()
+          ..addAll(
+            eventRows.map((row) {
+              final rawDetails = row['details'];
+              final details = <String, String>{};
+              if (rawDetails is Map) {
+                rawDetails.forEach((key, value) {
+                  details[key.toString()] = value.toString();
+                });
+              }
+              return ValidationEvent(
+                id: (row['id'] as String?) ?? _nextLocalId('ev'),
+                timestamp: _parseDateTime(row['created_at']),
+                stage: ValidationStage.fromDb(row['stage'] as String?),
+                status: ValidationStatus.fromDb(row['status'] as String?),
+                userEmail: (row['user_email'] as String?) ?? 'unknown',
+                title: (row['title'] as String?) ?? '',
+                summary: (row['summary'] as String?) ?? '',
+                details: details,
+              );
+            }),
+          );
+      } else {
+        _validationEvents.clear();
+      }
+
+      _hydratedUserId = user.id;
+      _syncCountdownTimer();
+      notifyListeners();
+    } finally {
+      _isHydrating = false;
+    }
+  }
+
+  void _clearSessionState() {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    _hydratedUserId = null;
+    _isSignedIn = false;
+    _isDemoMode = false;
+    _isAdmin = false;
+    _isAccountLocked = false;
+    _currentDay = 1;
+    _streakDays = 0;
+    _consecutiveMissedDays = 0;
+    _nightUnlockAt = null;
+    _nightUnlockDuration = _defaultNightCooldown;
+    _entries.clear();
+    _missedSurveys.clear();
+    _savedCards.clear();
+    _validationEvents.clear();
+    _pendingCardIds.clear();
+    _settings = const AppSettings();
+    _userProfile = const UserProfile(
+      fullName: 'Steadfast Member',
+      email: 'member@steadfast.local',
+      phone: '',
+      bio: 'Building daily discipline one morning and night at a time.',
+      goal: 'Complete my first 30 days clean and consistent.',
+      faith: FaithTradition.christianity,
+    );
+  }
+
+  void _syncCountdownTimer() {
+    if (isNightWaitingOnCountdown) {
+      _countdownTimer ??= Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!isNightWaitingOnCountdown) {
+          timer.cancel();
+          _countdownTimer = null;
+        }
+        notifyListeners();
+      });
+    } else {
+      _countdownTimer?.cancel();
+      _countdownTimer = null;
+    }
+  }
+
+  DateTime _parseDateTime(dynamic value) {
+    if (value is String) {
+      return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();
+    }
+    return DateTime.now();
+  }
+
+  String _nextLocalId(String prefix) {
+    final n = _localIdCounter++;
+    return '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$n';
+  }
+
+  String _makeDemoToken() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final buf = StringBuffer('tok_sim_');
+    for (var i = 0; i < 12; i++) {
+      buf.write(chars[_rng.nextInt(chars.length)]);
+    }
+    return buf.toString();
+  }
+
+  void _recordEvent({
+    required ValidationStage stage,
+    required ValidationStatus status,
+    required String userEmail,
+    required String title,
+    required String summary,
+    required Map<String, String> details,
+    bool forceCloudLog = false,
+  }) {
+    final event = ValidationEvent(
+      id: _nextLocalId('ev'),
+      timestamp: DateTime.now(),
+      stage: stage,
+      status: status,
+      userEmail: userEmail.trim().isEmpty ? 'unknown' : userEmail.trim(),
+      title: title,
+      summary: summary,
+      details: details,
+    );
+    _validationEvents.insert(0, event);
+
+    final canSendToCloud = forceCloudLog ? SupabaseSync.isReady : isCloudMode;
+    if (canSendToCloud) {
+      unawaited(
+        SupabaseSync.logValidationEvent(
+          userEmail: event.userEmail,
+          stage: stage.dbValue,
+          status: status.dbValue,
+          title: title,
+          summary: summary,
+          details: details,
+        ),
+      );
+    }
+  }
+
+  // ── Authentication ─────────────────────────────────────────────────────────
+
+  Future<String?> signUp({
     required String fullName,
     required String email,
     required String password,
@@ -715,175 +1070,334 @@ class SteadfastStore extends ChangeNotifier {
     required String phone,
     required FaithTradition faith,
     required bool acceptedTerms,
-  }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final nameErr = SteadfastValidators.validateFullName(fullName);
-    final emailErr = SteadfastValidators.validateEmail(normalizedEmail);
-    final passErr = SteadfastValidators.validatePassword(password);
-    final phoneErr = SteadfastValidators.validatePhone(phone);
-    final matchErr = password == confirmPassword
+  }) async {
+    final nameError = SteadfastValidators.validateFullName(fullName);
+    final emailError = SteadfastValidators.validateEmail(email);
+    final phoneError = SteadfastValidators.validatePhone(phone);
+    final passwordError = SteadfastValidators.validatePassword(password);
+    final matchError = password == confirmPassword
         ? null
         : 'Passwords do not match.';
-    final termsErr = acceptedTerms
+    final termsError = acceptedTerms
         ? null
-        : 'Please accept the terms to continue.';
-    final dupErr = _demoCredentials.containsKey(normalizedEmail)
-        ? 'An account with this email already exists.'
-        : null;
+        : 'Please agree to the rules and terms first.';
 
     final firstError =
-        nameErr ??
-        emailErr ??
-        dupErr ??
-        phoneErr ??
-        passErr ??
-        matchErr ??
-        termsErr;
+        nameError ??
+        emailError ??
+        phoneError ??
+        passwordError ??
+        matchError ??
+        termsError;
+
+    final checks = <String, String>{
+      'Full Name': nameError == null ? 'Passed' : 'Failed',
+      'Email Format': emailError == null ? 'Passed' : 'Failed',
+      'Phone Format': phone.trim().isEmpty
+          ? 'Skipped (optional)'
+          : (phoneError == null ? 'Passed' : 'Failed'),
+      'Password Strength': passwordError == null ? 'Passed' : 'Failed',
+      'Confirm Match': matchError == null ? 'Passed' : 'Failed',
+      'Terms Accepted': termsError == null ? 'Passed' : 'Failed',
+      'Faith Tradition': faith.label,
+    };
 
     if (firstError != null) {
-      _logEvent(
+      _recordEvent(
         stage: ValidationStage.signUp,
         status: ValidationStatus.failed,
-        title: 'Sign-up validation failed',
+        userEmail: email,
+        title: 'Sign-Up Validation Failed',
         summary: firstError,
-        emailOverride: normalizedEmail.isEmpty ? 'unknown' : normalizedEmail,
-        details: {
-          'Name Check': nameErr == null ? 'Passed' : 'Failed',
-          'Email Check': emailErr == null && dupErr == null
-              ? 'Passed'
-              : (dupErr ?? 'Failed'),
-          'Phone Check': phone.trim().isEmpty
-              ? 'Optional (blank)'
-              : (phoneErr == null ? 'Passed' : 'Failed'),
-          'Password Check': passErr == null
-              ? 'Passed (${password.length} chars)'
-              : 'Failed',
-          'Confirm Match': matchErr == null ? 'Passed' : 'Failed',
-          'Terms Accepted': acceptedTerms ? 'Yes' : 'No',
-          'Raw Password': 'Never stored',
-        },
+        details: checks,
+        forceCloudLog: true,
       );
       notifyListeners();
       return firstError;
     }
 
+    final normalizedEmail = email.trim().toLowerCase();
+
+    if (SupabaseSync.isReady) {
+      try {
+        final response = await SupabaseSync.signUp(
+          email: normalizedEmail,
+          password: password,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          faith: faith.name,
+        );
+
+        if (response == null) {
+          return 'Supabase is not initialized yet. Try Demo Session.';
+        }
+
+        if (response.session == null) {
+          checks['Email Verification'] = 'Pending confirmation link';
+          _recordEvent(
+            stage: ValidationStage.signUp,
+            status: ValidationStatus.warning,
+            userEmail: normalizedEmail,
+            title: 'Account Created (Awaiting Email Confirm)',
+            summary: 'Verification link sent to $normalizedEmail.',
+            details: checks,
+            forceCloudLog: true,
+          );
+          notifyListeners();
+          return 'Account created! Check your email to confirm your address before signing in.';
+        }
+
+        _isDemoMode = false;
+        _isSignedIn = true;
+        _userProfile = _userProfile.copyWith(
+          fullName: fullName.trim(),
+          email: normalizedEmail,
+          phone: phone.trim(),
+          faith: faith,
+          isEmailVerified: response.user?.emailConfirmedAt != null,
+        );
+        checks['Backend'] = 'Supabase Auth';
+        _recordEvent(
+          stage: ValidationStage.signUp,
+          status: ValidationStatus.passed,
+          userEmail: normalizedEmail,
+          title: 'Account Created & Signed In',
+          summary: '${fullName.trim()} joined with ${faith.label}.',
+          details: checks,
+          forceCloudLog: true,
+        );
+        await hydrateFromSupabase();
+        notifyListeners();
+        return null;
+      } on AuthException catch (e) {
+        checks['Supabase Auth'] = 'Failed';
+        _recordEvent(
+          stage: ValidationStage.signUp,
+          status: ValidationStatus.failed,
+          userEmail: normalizedEmail,
+          title: 'Sign-Up Rejected',
+          summary: e.message,
+          details: checks,
+          forceCloudLog: true,
+        );
+        notifyListeners();
+        return e.message;
+      } catch (e) {
+        final message =
+            'Could not create account right now. Check connection and try again.';
+        checks['Network Error'] = e.toString();
+        _recordEvent(
+          stage: ValidationStage.signUp,
+          status: ValidationStatus.failed,
+          userEmail: normalizedEmail,
+          title: 'Sign-Up Error',
+          summary: message,
+          details: checks,
+          forceCloudLog: true,
+        );
+        notifyListeners();
+        return message;
+      }
+    }
+
+    // Local fallback when Supabase is not configured.
     _demoCredentials[normalizedEmail] = password;
-    userProfile = UserProfile(
+    _isDemoMode = true;
+    _isSignedIn = true;
+    _userProfile = _userProfile.copyWith(
       fullName: fullName.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
-      bio: 'Building daily discipline one morning and night at a time.',
-      goal: 'Complete my first 30 days clean and consistent.',
       faith: faith,
-      createdAt: DateTime.now(),
-      isEmailVerified: true,
     );
-    isSignedIn = true;
-
-    _logEvent(
+    _recordEvent(
       stage: ValidationStage.signUp,
       status: ValidationStatus.passed,
-      title: 'New account created',
-      summary: '${userProfile.fullName} signed up and passed all checks.',
-      details: {
-        'Full Name': userProfile.fullName,
-        'Email': normalizedEmail,
-        'Phone': phone.trim().isEmpty ? 'Not provided' : phone.trim(),
-        'Faith Tradition': faith.label,
-        'Password Strength':
-            'Passed (${password.length} chars, letters + numbers)',
-        'Terms Accepted': 'Yes',
-        'Email Status': 'Verified (Milestone 1 demo)',
-        'Raw Password': 'Never stored',
-      },
+      userEmail: normalizedEmail,
+      title: 'Local Demo Account Created',
+      summary: '${fullName.trim()} signed up in local demo mode.',
+      details: checks,
     );
     notifyListeners();
     return null;
   }
 
-  String? signIn({required String email, required String password}) {
+  Future<String?> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final emailError = SteadfastValidators.validateEmail(email);
+    final passwordEmpty = password.isEmpty ? 'Enter your password.' : null;
+    final firstError = emailError ?? passwordEmpty;
+
+    final checks = <String, String>{
+      'Email Format': emailError == null ? 'Passed' : 'Failed',
+      'Password Provided': passwordEmpty == null ? 'Passed' : 'Failed',
+    };
+
+    if (firstError != null) {
+      _recordEvent(
+        stage: ValidationStage.signIn,
+        status: ValidationStatus.failed,
+        userEmail: email,
+        title: 'Sign-In Validation Failed',
+        summary: firstError,
+        details: checks,
+        forceCloudLog: true,
+      );
+      notifyListeners();
+      return firstError;
+    }
+
     final normalizedEmail = email.trim().toLowerCase();
-    final emailErr = SteadfastValidators.validateEmail(normalizedEmail);
-    if (emailErr != null) {
-      _logEvent(
-        stage: ValidationStage.signIn,
-        status: ValidationStatus.failed,
-        title: 'Sign-in rejected (invalid email)',
-        summary: emailErr,
-        emailOverride: normalizedEmail.isEmpty ? 'unknown' : normalizedEmail,
-        details: {'Email Format': 'Failed', 'Raw Password': 'Never stored'},
-      );
-      notifyListeners();
-      return emailErr;
+
+    if (SupabaseSync.isReady) {
+      try {
+        final response = await SupabaseSync.signIn(
+          email: normalizedEmail,
+          password: password,
+        );
+        if (response == null || response.session == null) {
+          return 'Sign-in did not return an active session.';
+        }
+
+        _isDemoMode = false;
+        _isSignedIn = true;
+        if (response.user != null) {
+          _applyBasicAuthUser(response.user!);
+        }
+        checks['Backend'] = 'Supabase Auth';
+        _recordEvent(
+          stage: ValidationStage.signIn,
+          status: ValidationStatus.passed,
+          userEmail: normalizedEmail,
+          title: 'Sign-In Successful',
+          summary: 'Authenticated via Supabase Auth.',
+          details: checks,
+          forceCloudLog: true,
+        );
+        await hydrateFromSupabase();
+        notifyListeners();
+        return null;
+      } on AuthException catch (e) {
+        checks['Supabase Auth'] = 'Failed';
+        _recordEvent(
+          stage: ValidationStage.signIn,
+          status: ValidationStatus.failed,
+          userEmail: normalizedEmail,
+          title: 'Sign-In Failed',
+          summary: e.message,
+          details: checks,
+          forceCloudLog: true,
+        );
+        notifyListeners();
+        return e.message;
+      } catch (e) {
+        const message =
+            'Could not reach Supabase. Check your internet connection.';
+        checks['Network Error'] = e.toString();
+        _recordEvent(
+          stage: ValidationStage.signIn,
+          status: ValidationStatus.failed,
+          userEmail: normalizedEmail,
+          title: 'Sign-In Error',
+          summary: message,
+          details: checks,
+          forceCloudLog: true,
+        );
+        notifyListeners();
+        return message;
+      }
     }
 
-    final expected = _demoCredentials[normalizedEmail];
-    if (expected == null || expected != password) {
-      const msg =
-          'Email or password did not match a local account. Try Sign Up or Demo Access.';
-      _logEvent(
+    // Local fallback when Supabase is not configured.
+    final storedPass = _demoCredentials[normalizedEmail];
+    if (storedPass != null && storedPass != password) {
+      checks['Password Match'] = 'Failed';
+      _recordEvent(
         stage: ValidationStage.signIn,
         status: ValidationStatus.failed,
-        title: 'Sign-in attempt failed',
-        summary: expected == null
-            ? 'Account not found locally.'
-            : 'Password mismatch.',
-        emailOverride: normalizedEmail,
-        details: {
-          'Email Format': 'Passed',
-          'Account Exists': expected != null ? 'Yes' : 'No',
-          'Credential Match': 'Failed',
-          'Raw Password': 'Never stored',
-        },
+        userEmail: normalizedEmail,
+        title: 'Sign-In Failed (Wrong Password)',
+        summary: 'Incorrect password for local demo account.',
+        details: checks,
       );
       notifyListeners();
-      return msg;
+      return 'Incorrect password.';
     }
 
-    if (userProfile.email != normalizedEmail) {
-      userProfile = userProfile.copyWith(email: normalizedEmail);
-    }
-    isSignedIn = true;
-    _logEvent(
+    _isDemoMode = true;
+    _isSignedIn = true;
+    _userProfile = _userProfile.copyWith(email: normalizedEmail);
+    _recordEvent(
       stage: ValidationStage.signIn,
       status: ValidationStatus.passed,
-      title: 'Signed in successfully',
-      summary: 'Credentials validated for $normalizedEmail.',
-      details: {
-        'Email': normalizedEmail,
-        'Credential Match': 'Passed (Milestone 1 local session)',
-        'Raw Password': 'Never stored',
-      },
+      userEmail: normalizedEmail,
+      title: 'Local Demo Sign-In',
+      summary: 'Signed in locally (offline demo mode).',
+      details: checks,
     );
     notifyListeners();
     return null;
   }
 
   void enterDemoSession() {
-    isSignedIn = true;
-    _logEvent(
+    _clearSessionState();
+    _isDemoMode = true;
+    _isSignedIn = true;
+    _userProfile = const UserProfile(
+      fullName: 'Demo Explorer',
+      email: 'demo@steadfast.local',
+      phone: '',
+      bio: 'Testing Steadfast locally before signing in with a real account.',
+      goal: 'Explore Morning/Night check-ins, settings, and card validation.',
+      faith: FaithTradition.christianity,
+    );
+    _recordEvent(
       stage: ValidationStage.signIn,
       status: ValidationStatus.info,
-      title: 'Entered Demo Session',
-      summary: 'Bypassed local login for Milestone 1 preview.',
-      details: {'Mode': 'Demo Preview', 'Email': userProfile.email},
+      userEmail: _userProfile.email,
+      title: 'Entered Local Demo Session',
+      summary: 'Demo mode runs in memory and does not modify Supabase.',
+      details: {'Mode': 'In-memory Demo'},
     );
     notifyListeners();
   }
 
   void signOut() {
-    isSignedIn = false;
-    _logEvent(
-      stage: ValidationStage.signOut,
-      status: ValidationStatus.info,
-      title: 'User signed out',
-      summary: '${userProfile.email} ended the active session.',
-      details: {'Session': 'Ended'},
-    );
+    final wasCloud = isCloudMode;
+    final currentEmail = _userProfile.email;
+
+    if (wasCloud) {
+      // Log before clearing the session so auth.uid() matches user_id under RLS.
+      unawaited(
+        SupabaseSync.logValidationEvent(
+          userEmail: currentEmail,
+          stage: ValidationStage.signOut.dbValue,
+          status: ValidationStatus.info.dbValue,
+          title: 'User Signed Out',
+          summary: 'Signed out cleanly from Steadfast.',
+          details: {'Backend': 'Supabase Auth'},
+        ).whenComplete(() => SupabaseSync.signOut()),
+      );
+    }
+
+    _clearSessionState();
+    if (!wasCloud) {
+      _recordEvent(
+        stage: ValidationStage.signOut,
+        status: ValidationStatus.info,
+        userEmail: currentEmail,
+        title: 'Exited Demo Session',
+        summary: 'Returned to Sign In / Sign Up screen.',
+        details: {'Mode': 'In-memory Demo'},
+      );
+    }
     notifyListeners();
   }
 
-  // --- Profile editing ---
+  // ── Profile & Settings ─────────────────────────────────────────────────────
+
   String? updateProfile({
     required String fullName,
     required String email,
@@ -892,269 +1406,129 @@ class SteadfastStore extends ChangeNotifier {
     required String goal,
     required FaithTradition faith,
   }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final nameErr = SteadfastValidators.validateFullName(fullName);
-    final emailErr = SteadfastValidators.validateEmail(normalizedEmail);
-    final phoneErr = SteadfastValidators.validatePhone(phone);
-    final firstError = nameErr ?? emailErr ?? phoneErr;
+    final nameError = SteadfastValidators.validateFullName(fullName);
+    final emailError = SteadfastValidators.validateEmail(email);
+    final phoneError = SteadfastValidators.validatePhone(phone);
+    final firstError = nameError ?? emailError ?? phoneError;
+
+    final checks = <String, String>{
+      'Full Name': nameError == null ? 'Passed' : 'Failed',
+      'Email Format': emailError == null ? 'Passed' : 'Failed',
+      'Phone Format': phone.trim().isEmpty
+          ? 'Skipped (optional)'
+          : (phoneError == null ? 'Passed' : 'Failed'),
+      'Faith Tradition': faith.label,
+    };
 
     if (firstError != null) {
-      _logEvent(
+      _recordEvent(
         stage: ValidationStage.profileEdit,
         status: ValidationStatus.failed,
-        title: 'Profile update blocked',
+        userEmail: _userProfile.email,
+        title: 'Profile Update Rejected',
         summary: firstError,
-        details: {
-          'Name Check': nameErr == null ? 'Passed' : 'Failed',
-          'Email Check': emailErr == null ? 'Passed' : 'Failed',
-          'Phone Check': phoneErr == null ? 'Passed' : 'Failed',
-        },
+        details: checks,
       );
       notifyListeners();
       return firstError;
     }
 
-    userProfile = userProfile.copyWith(
+    _userProfile = _userProfile.copyWith(
       fullName: fullName.trim(),
-      email: normalizedEmail,
+      email: email.trim().toLowerCase(),
       phone: phone.trim(),
       bio: bio.trim(),
       goal: goal.trim(),
       faith: faith,
     );
 
-    _logEvent(
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.updateProfile(
+          fullName: _userProfile.fullName,
+          email: _userProfile.email,
+          phone: _userProfile.phone,
+          bio: _userProfile.bio,
+          goal: _userProfile.goal,
+          faith: _userProfile.faith.name,
+        ),
+      );
+    }
+
+    _recordEvent(
       stage: ValidationStage.profileEdit,
       status: ValidationStatus.passed,
-      title: 'Profile updated',
-      summary: '${userProfile.fullName} saved validated profile details.',
-      details: {
-        'Full Name': userProfile.fullName,
-        'Email': userProfile.email,
-        'Phone': userProfile.phone.isEmpty ? 'Not provided' : userProfile.phone,
-        'Faith Tradition': userProfile.faith.label,
-        '30-Day Goal': userProfile.goal.isEmpty ? 'Not set' : userProfile.goal,
-        'Bio Length': '${userProfile.bio.length} chars',
-      },
+      userEmail: _userProfile.email,
+      title: 'Profile Updated',
+      summary: 'Saved details for ${_userProfile.fullName}.',
+      details: checks,
     );
     notifyListeners();
     return null;
   }
 
-  // --- App settings ---
-  void updateSettings(AppSettings updated, {String? changeNote}) {
-    settings = updated;
-    _logEvent(
-      stage: ValidationStage.settings,
-      status: ValidationStatus.info,
-      title: changeNote ?? 'App settings updated',
-      summary: 'Preferences saved for ${userProfile.email}.',
-      details: {
-        'Notifications': settings.pushNotifications ? 'On' : 'Off',
-        'Morning Reminder': _formatTimeOfDay(settings.morningReminder),
-        'Night Reminder': _formatTimeOfDay(settings.nightReminder),
-        'Sound & Haptics': settings.soundAndHaptics ? 'On' : 'Off',
-        'Daily Quote': settings.showDailyQuote ? 'Shown' : 'Hidden',
-        'Privacy Blur': settings.privacyBlurEnabled ? 'On' : 'Off',
-        'App PIN Lock': settings.requireAppPin ? 'Enabled' : 'Disabled',
-      },
-    );
-    notifyListeners();
-  }
+  void updateFaith(FaithTradition faith) {
+    if (_userProfile.faith == faith) return;
+    _userProfile = _userProfile.copyWith(faith: faith);
 
-  // --- Payment card validation (never stores raw card number or CVV) ---
-  CardValidationResult addCardWithValidation({
-    required String cardholderName,
-    required String cardNumber,
-    required String expiry,
-    required String cvv,
-    required String billingEmail,
-    bool setAsDefault = true,
-  }) {
-    final digits = SteadfastValidators.digitsOnly(cardNumber);
-    final brand = SteadfastValidators.detectCardBrand(digits);
-    final nameErr = SteadfastValidators.validateFullName(cardholderName);
-    final emailErr = SteadfastValidators.validateEmail(billingEmail);
-    final luhnOk = SteadfastValidators.passesLuhnCheck(digits);
-    final expiryOk = SteadfastValidators.isValidExpiry(expiry);
-    final cvvOk = SteadfastValidators.isValidCvv(cvv, brand: brand);
-
-    final firstError =
-        nameErr ??
-        (!luhnOk ? 'Card number failed validation (check digits).' : null) ??
-        (!expiryOk ? 'Enter a valid future expiry date (MM/YY).' : null) ??
-        (!cvvOk
-            ? 'Enter a valid ${brand == 'American Express' ? '4' : '3'}-digit security code.'
-            : null) ??
-        emailErr;
-
-    final maskedPreview = digits.length >= 4
-        ? '•••• ${digits.substring(digits.length - 4)}'
-        : 'Invalid length';
-
-    if (firstError != null) {
-      _logEvent(
-        stage: ValidationStage.paymentCard,
-        status: ValidationStatus.failed,
-        title: 'Card validation failed',
-        summary: firstError,
-        emailOverride: billingEmail.trim().isEmpty
-            ? userProfile.email
-            : billingEmail.trim().toLowerCase(),
-        details: {
-          'Detected Brand': brand,
-          'Card Preview': maskedPreview,
-          'Cardholder Check': nameErr == null ? 'Passed' : 'Failed',
-          'Luhn Check': luhnOk ? 'Passed' : 'Failed',
-          'Expiry Check': expiryOk ? 'Passed' : 'Failed',
-          'CVV Length Check': cvvOk ? 'Passed' : 'Failed',
-          'Billing Email Check': emailErr == null ? 'Passed' : 'Failed',
-          'Raw Number / CVV': 'Never stored',
-        },
-      );
-      notifyListeners();
-      return CardValidationResult(success: false, message: firstError);
+    if (isCloudMode) {
+      unawaited(SupabaseSync.updateProfile(faith: faith.name));
     }
 
-    final parsedExpiry = SteadfastValidators.parseExpiry(expiry)!;
-    final last4 = digits.substring(digits.length - 4);
-    final makeDefault = setAsDefault || savedCards.isEmpty;
-
-    if (makeDefault) {
-      for (var i = 0; i < savedCards.length; i++) {
-        savedCards[i] = savedCards[i].copyWith(isDefault: false);
-      }
-    }
-
-    final token =
-        'tok_demo_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
-    final card = PaymentCardRecord(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      cardholderName: cardholderName.trim(),
-      brand: brand,
-      last4: last4,
-      expiryMonth: parsedExpiry.month,
-      expiryYear: parsedExpiry.year,
-      billingEmail: billingEmail.trim().toLowerCase(),
-      isDefault: makeDefault,
-      verificationStatus: 'Validated (Demo Token)',
-      processorRef: token,
-      addedAt: DateTime.now(),
-    );
-
-    savedCards.insert(0, card);
-    _logEvent(
-      stage: ValidationStage.paymentCard,
-      status: ValidationStatus.passed,
-      title: '$brand •••• $last4 validated',
-      summary: 'Card passed Luhn, expiry, and CVV checks (tokenized demo).',
-      emailOverride: card.billingEmail,
-      details: {
-        'Cardholder': card.cardholderName,
-        'Brand': card.brand,
-        'Last 4 Digits': card.last4,
-        'Expiry': card.formattedExpiry,
-        'Billing Email': card.billingEmail,
-        'Luhn Check': 'Passed',
-        'CVV Format': 'Passed (not stored)',
-        'Default Card': card.isDefault ? 'Yes' : 'No',
-        'Token Ref': card.processorRef,
-        'Raw Number / CVV': 'Never stored',
-      },
-    );
-    notifyListeners();
-    return CardValidationResult(
-      success: true,
-      message:
-          '$brand ending in $last4 added and logged in your Validation Inbox.',
-      card: card,
-    );
-  }
-
-  void setDefaultCard(String cardId) {
-    for (var i = 0; i < savedCards.length; i++) {
-      final c = savedCards[i];
-      savedCards[i] = c.copyWith(isDefault: c.id == cardId);
-    }
-    _logEvent(
-      stage: ValidationStage.paymentCard,
-      status: ValidationStatus.info,
-      title: 'Default payment card changed',
-      summary: 'Updated primary card selection.',
-      details: {'Card ID': cardId},
-    );
-    notifyListeners();
-  }
-
-  void removeCard(String cardId) {
-    final index = savedCards.indexWhere((c) => c.id == cardId);
-    if (index == -1) return;
-    final removed = savedCards.removeAt(index);
-    if (removed.isDefault && savedCards.isNotEmpty) {
-      savedCards[0] = savedCards[0].copyWith(isDefault: true);
-    }
-    _logEvent(
-      stage: ValidationStage.paymentCard,
-      status: ValidationStatus.warning,
-      title: '${removed.brand} •••• ${removed.last4} removed',
-      summary: 'Card detached from user profile.',
-      details: {'Brand': removed.brand, 'Last 4 Digits': removed.last4},
-    );
-    notifyListeners();
-  }
-
-  void clearValidationLogs() {
-    validationEvents.clear();
-    notifyListeners();
-  }
-
-  // --- Existing check-in & timer methods ---
-  void _startCountdownTicker() {
-    _stopCountdownTicker();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (nightTimeRemaining <= Duration.zero) {
-        nightUnlockAt = null;
-        _stopCountdownTicker();
-      }
-      notifyListeners();
-    });
-  }
-
-  void _stopCountdownTicker() {
-    _countdownTimer?.cancel();
-    _countdownTimer = null;
-  }
-
-  void nextQuote() {
-    _quoteIndex = (_quoteIndex + 1) % quotes.length;
-    notifyListeners();
-  }
-
-  void updateFaith(FaithTradition value) {
-    userProfile = userProfile.copyWith(faith: value);
-    _logEvent(
+    _recordEvent(
       stage: ValidationStage.profileEdit,
       status: ValidationStatus.info,
-      title: 'Faith tradition changed',
-      summary: 'Updated spiritual guide to ${value.label}.',
-      details: {'Faith Tradition': value.label},
+      userEmail: _userProfile.email,
+      title: 'Faith Tradition Changed',
+      summary: 'Updated to ${faith.label}.',
+      details: {'Faith Tradition': faith.label},
+    );
+    notifyListeners();
+  }
+
+  void updateSettings(AppSettings updated, {required String changeNote}) {
+    _settings = updated;
+
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.upsertSettings(
+          pushNotifications: updated.pushNotifications,
+          morningReminderHour: updated.morningReminder.hour,
+          morningReminderMinute: updated.morningReminder.minute,
+          nightReminderHour: updated.nightReminder.hour,
+          nightReminderMinute: updated.nightReminder.minute,
+          soundAndHaptics: updated.soundAndHaptics,
+          showDailyQuote: updated.showDailyQuote,
+          privacyBlurEnabled: updated.privacyBlurEnabled,
+          requireAppPin: updated.requireAppPin,
+        ),
+      );
+    }
+
+    _recordEvent(
+      stage: ValidationStage.settings,
+      status: ValidationStatus.info,
+      userEmail: _userProfile.email,
+      title: 'Setting Updated',
+      summary: changeNote,
+      details: {'Change': changeNote},
     );
     notifyListeners();
   }
 
   void updateReminderTime(CheckInPeriod period, TimeOfDay time) {
-    if (period == CheckInPeriod.morning) {
-      updateSettings(
-        settings.copyWith(morningReminder: time),
-        changeNote: 'Morning reminder updated',
-      );
-    } else {
-      updateSettings(
-        settings.copyWith(nightReminder: time),
-        changeNote: 'Night reminder updated',
-      );
-    }
+    final hh = time.hour.toString().padLeft(2, '0');
+    final mm = time.minute.toString().padLeft(2, '0');
+    final updated = period == CheckInPeriod.morning
+        ? _settings.copyWith(morningReminder: time)
+        : _settings.copyWith(nightReminder: time);
+    updateSettings(
+      updated,
+      changeNote: '${period.label} reminder set to $hh:$mm',
+    );
   }
+
+  // ── Check-Ins & Surveys ────────────────────────────────────────────────────
 
   DayOutcome submitCheckIn({
     required CheckInPeriod period,
@@ -1164,55 +1538,71 @@ class SteadfastStore extends ChangeNotifier {
     required List<String> triggers,
     required String note,
   }) {
-    if (!canCheckIn(period)) return todayOutcome;
-
-    if (period == CheckInPeriod.morning) {
-      morningDone = true;
-      _activeCooldownTotal = eveningCooldown;
-      nightUnlockAt = DateTime.now().add(eveningCooldown);
-      _startCountdownTicker();
-    } else {
-      nightDone = true;
-      nightUnlockAt = null;
-      _stopCountdownTicker();
-    }
-
-    consecutiveMissedDays = 0;
-    final cleanNote = note.trim();
-    entries.insert(
-      0,
-      CheckInEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        dayNumber: currentDay,
-        timestamp: DateTime.now(),
-        period: period,
-        mood: mood,
-        stayedClean: stayedClean,
-        urgeLevel: urgeLevel,
-        triggers: List.unmodifiable(triggers),
-        note: cleanNote,
-      ),
+    final entry = CheckInEntry(
+      id: _nextLocalId('ci'),
+      dayNumber: _currentDay,
+      period: period,
+      mood: mood,
+      stayedClean: stayedClean,
+      urgeLevel: urgeLevel,
+      triggers: List.unmodifiable(triggers),
+      note: note.trim(),
+      timestamp: DateTime.now(),
     );
 
-    if (morningDone && nightDone && !_countedFullDayToday) {
-      _countedFullDayToday = true;
-      streakDays += 1;
+    _entries.insert(0, entry);
+    _consecutiveMissedDays = 0;
+
+    if (period == CheckInPeriod.morning && !nightDone) {
+      _nightUnlockDuration = _defaultNightCooldown;
+      _nightUnlockAt = DateTime.now().add(_defaultNightCooldown);
+      _syncCountdownTimer();
+    } else if (period == CheckInPeriod.night) {
+      _nightUnlockAt = null;
+      _syncCountdownTimer();
+      if (stayedClean) {
+        _streakDays += 1;
+      } else {
+        _streakDays = 0;
+      }
     }
 
-    _logEvent(
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.insertCheckIn(
+          dayNumber: entry.dayNumber,
+          period: entry.period.dbValue,
+          mood: entry.mood.label,
+          stayedClean: entry.stayedClean,
+          urgeLevel: entry.urgeLevel,
+          triggers: entry.triggers,
+          note: entry.note,
+        ),
+      );
+      unawaited(
+        SupabaseSync.updateProfile(
+          streakDays: _streakDays,
+          consecutiveMissedDays: _consecutiveMissedDays,
+          nightUnlockAt: _nightUnlockAt,
+          clearNightUnlockAt: _nightUnlockAt == null,
+        ),
+      );
+    }
+
+    _recordEvent(
       stage: ValidationStage.survey,
       status: stayedClean ? ValidationStatus.passed : ValidationStatus.warning,
-      title: 'Day $currentDay · ${period.label}',
+      userEmail: _userProfile.email,
+      title: 'Day $_currentDay · ${period.label}',
       summary:
           'Mood: ${mood.label} · Urge: $urgeLevel/5 · ${stayedClean ? 'Clean' : 'Slipped'}',
       details: {
-        'Day': '$currentDay of $totalCommitmentDays',
+        'Day': '$_currentDay',
         'Period': period.label,
         'Mood': mood.label,
         'Stayed Clean': stayedClean ? 'Yes' : 'No',
         'Urge Level': '$urgeLevel / 5',
-        'Triggers': triggers.isEmpty ? 'None selected' : triggers.join(', '),
-        'Note': cleanNote.isEmpty ? 'No note' : cleanNote,
+        'Triggers': triggers.isEmpty ? 'None' : triggers.join(', '),
       },
     );
 
@@ -1221,95 +1611,335 @@ class SteadfastStore extends ChangeNotifier {
   }
 
   void submitMissedSurvey({required String reason, required String note}) {
-    final cleanNote = note.trim();
-    missedSurveys.insert(
-      0,
-      MissedDaySurvey(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        dayNumber: currentDay,
-        timestamp: DateTime.now(),
-        reason: reason,
-        note: cleanNote,
-      ),
+    final survey = MissedDaySurvey(
+      id: _nextLocalId('ms'),
+      dayNumber: _currentDay,
+      reason: reason.trim(),
+      note: note.trim(),
+      timestamp: DateTime.now(),
     );
-    morningDone = false;
-    nightDone = false;
-    _countedFullDayToday = false;
-    nightUnlockAt = null;
-    _stopCountdownTicker();
-    streakDays = 0;
-    if (consecutiveMissedDays < maxConsecutiveMissedDays) {
-      consecutiveMissedDays += 1;
+    _missedSurveys.insert(0, survey);
+
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.insertMissedSurvey(
+          dayNumber: survey.dayNumber,
+          reason: survey.reason,
+          note: survey.note,
+        ),
+      );
     }
 
-    _logEvent(
+    _recordEvent(
       stage: ValidationStage.missedSurvey,
       status: ValidationStatus.warning,
-      title: 'Day $currentDay · Missed check-in survey',
-      summary:
-          'Reason: $reason ($consecutiveMissedDays/$maxConsecutiveMissedDays missed)',
+      userEmail: _userProfile.email,
+      title: 'Day $_currentDay · Missed-Day Survey',
+      summary: 'Barrier: ${survey.reason}',
       details: {
-        'Day': '$currentDay of $totalCommitmentDays',
-        'Barrier': reason,
-        'Missed Count': '$consecutiveMissedDays / $maxConsecutiveMissedDays',
-        'Note': cleanNote.isEmpty ? 'No note' : cleanNote,
+        'Day': '$_currentDay',
+        'Barrier Reason': survey.reason,
+        'Note Added': survey.note.isEmpty ? 'No' : 'Yes',
       },
     );
     notifyListeners();
   }
 
+  // ── Payment Cards (Tokenized Metadata Only) ────────────────────────────────
+
+  CardValidationResult addCardWithValidation({
+    required String cardholderName,
+    required String cardNumber,
+    required String expiry,
+    required String cvv,
+    required String billingEmail,
+    required bool setAsDefault,
+  }) {
+    final digits = SteadfastValidators.digitsOnly(cardNumber);
+    final brand = SteadfastValidators.detectCardBrand(digits);
+    final last4 = digits.length >= 4
+        ? digits.substring(digits.length - 4)
+        : '----';
+
+    final nameError = SteadfastValidators.validateFullName(cardholderName);
+    final luhnOk = SteadfastValidators.passesLuhnCheck(digits);
+    final expiryParsed = SteadfastValidators.parseExpiry(expiry);
+    final expiryOk = SteadfastValidators.isValidExpiry(expiry);
+    final cvvOk = SteadfastValidators.isValidCvv(cvv, brand: brand);
+    final emailError = SteadfastValidators.validateEmail(billingEmail);
+
+    final checks = <String, String>{
+      'Cardholder Name': nameError == null ? 'Passed' : 'Failed',
+      'Card Brand': brand,
+      'Masked Ending': '•••• $last4',
+      'Luhn Check': luhnOk ? 'Passed' : 'Failed',
+      'Expiry Date': expiryOk ? 'Passed' : 'Failed',
+      'CVV Format': cvvOk ? 'Passed' : 'Failed',
+      'Billing Email': emailError == null ? 'Passed' : 'Failed',
+    };
+
+    String? errorMessage;
+    if (nameError != null) {
+      errorMessage = nameError;
+    } else if (!luhnOk) {
+      errorMessage = 'Enter a valid card number that passes the Luhn check.';
+    } else if (!expiryOk || expiryParsed == null) {
+      errorMessage = 'Enter a valid future expiry date (MM/YY).';
+    } else if (!cvvOk) {
+      final expected = brand == 'American Express' ? 4 : 3;
+      errorMessage = 'Enter a valid $expected-digit CVV code.';
+    } else if (emailError != null) {
+      errorMessage = emailError;
+    }
+
+    if (errorMessage != null) {
+      _recordEvent(
+        stage: ValidationStage.paymentCard,
+        status: ValidationStatus.failed,
+        userEmail: _userProfile.email,
+        title: 'Card Validation Failed ($brand)',
+        summary: errorMessage,
+        details: checks,
+      );
+      notifyListeners();
+      return CardValidationResult(success: false, message: errorMessage);
+    }
+
+    final (month, year) = expiryParsed!;
+    final shouldBeDefault = setAsDefault || _savedCards.isEmpty;
+    if (shouldBeDefault) {
+      for (var i = 0; i < _savedCards.length; i++) {
+        _savedCards[i] = _savedCards[i].copyWith(isDefault: false);
+      }
+    }
+
+    final tempId = _nextLocalId('card');
+    final tokenRef = _makeDemoToken();
+    const statusLabel = 'Validated (Simulated Token)';
+
+    final record = PaymentCardRecord(
+      id: tempId,
+      cardholderName: cardholderName.trim(),
+      brand: brand,
+      last4: last4,
+      expiryMonth: month,
+      expiryYear: year,
+      billingEmail: billingEmail.trim().toLowerCase(),
+      isDefault: shouldBeDefault,
+      verificationStatus: statusLabel,
+      processorRef: tokenRef,
+    );
+
+    _savedCards.insert(0, record);
+    checks['Token Ref'] = tokenRef;
+
+    if (isCloudMode) {
+      final futureId = SupabaseSync.insertPaymentMethod(
+        cardholderName: record.cardholderName,
+        brand: record.brand,
+        last4: record.last4,
+        expiryMonth: record.expiryMonth,
+        expiryYear: record.expiryYear,
+        billingEmail: record.billingEmail,
+        isDefault: record.isDefault,
+        verificationStatus: record.verificationStatus,
+        processorRef: record.processorRef,
+      );
+      _pendingCardIds[tempId] = futureId;
+      unawaited(
+        futureId.then((realId) {
+          _pendingCardIds.remove(tempId);
+          if (realId == null) return;
+          final idx = _savedCards.indexWhere((c) => c.id == tempId);
+          if (idx != -1) {
+            _savedCards[idx] = _savedCards[idx].copyWith(id: realId);
+            notifyListeners();
+          }
+        }),
+      );
+    }
+
+    _recordEvent(
+      stage: ValidationStage.paymentCard,
+      status: ValidationStatus.passed,
+      userEmail: _userProfile.email,
+      title: 'Card Validated ($brand •••• $last4)',
+      summary: 'Saved masked metadata only (no full number or CVV stored).',
+      details: checks,
+    );
+    notifyListeners();
+    return CardValidationResult(
+      success: true,
+      message: 'Saved $brand •••• $last4 cleanly.',
+    );
+  }
+
+  void setDefaultCard(String cardId) {
+    final idx = _savedCards.indexWhere((c) => c.id == cardId);
+    if (idx == -1) return;
+    final selected = _savedCards[idx];
+    for (var i = 0; i < _savedCards.length; i++) {
+      _savedCards[i] = _savedCards[i].copyWith(isDefault: i == idx);
+    }
+
+    if (isCloudMode) {
+      final pending = _pendingCardIds[cardId];
+      if (pending != null) {
+        unawaited(
+          pending.then((realId) {
+            if (realId != null) {
+              unawaited(SupabaseSync.setDefaultPaymentMethod(realId));
+            }
+          }),
+        );
+      } else {
+        unawaited(SupabaseSync.setDefaultPaymentMethod(cardId));
+      }
+    }
+
+    _recordEvent(
+      stage: ValidationStage.paymentCard,
+      status: ValidationStatus.info,
+      userEmail: _userProfile.email,
+      title: 'Default Card Changed',
+      summary: '${selected.brand} •••• ${selected.last4} is now default.',
+      details: {'Card': '${selected.brand} •••• ${selected.last4}'},
+    );
+    notifyListeners();
+  }
+
+  void removeCard(String cardId) {
+    final idx = _savedCards.indexWhere((c) => c.id == cardId);
+    if (idx == -1) return;
+    final removed = _savedCards.removeAt(idx);
+    if (removed.isDefault && _savedCards.isNotEmpty) {
+      _savedCards[0] = _savedCards[0].copyWith(isDefault: true);
+    }
+
+    if (isCloudMode) {
+      final pending = _pendingCardIds[cardId];
+      if (pending != null) {
+        unawaited(
+          pending.then((realId) {
+            if (realId != null) {
+              unawaited(SupabaseSync.deletePaymentMethod(realId));
+            }
+          }),
+        );
+      } else {
+        unawaited(SupabaseSync.deletePaymentMethod(cardId));
+      }
+    }
+
+    _recordEvent(
+      stage: ValidationStage.paymentCard,
+      status: ValidationStatus.info,
+      userEmail: _userProfile.email,
+      title: 'Card Removed',
+      summary: 'Removed ${removed.brand} •••• ${removed.last4}.',
+      details: {'Card': '${removed.brand} •••• ${removed.last4}'},
+    );
+    notifyListeners();
+  }
+
+  // ── Quotes, Admin Logs & Demo Controls ─────────────────────────────────────
+
+  void nextQuote() {
+    _quoteIndex = (_quoteIndex + 1) % _quotes.length;
+    notifyListeners();
+  }
+
+  void clearValidationLogs() {
+    _validationEvents.clear();
+    if (isCloudMode && _isAdmin) {
+      unawaited(SupabaseSync.clearValidationEvents());
+    }
+    notifyListeners();
+  }
+
   void startTenSecondTestCountdown() {
-    if (isAccountLocked || nightDone) return;
-    morningDone = true;
-    _activeCooldownTotal = const Duration(seconds: 10);
-    nightUnlockAt = DateTime.now().add(const Duration(seconds: 10));
-    _startCountdownTicker();
+    if (nightDone) return;
+    _nightUnlockDuration = const Duration(seconds: 10);
+    _nightUnlockAt = DateTime.now().add(const Duration(seconds: 10));
+    if (isCloudMode) {
+      unawaited(SupabaseSync.updateProfile(nightUnlockAt: _nightUnlockAt));
+    }
+    _syncCountdownTimer();
     notifyListeners();
   }
 
   void unlockNightNowForDemo() {
-    if (isAccountLocked || nightDone) return;
-    morningDone = true;
-    nightUnlockAt = null;
-    _stopCountdownTicker();
+    if (nightDone) return;
+    _nightUnlockAt = null;
+    if (isCloudMode) {
+      unawaited(SupabaseSync.updateProfile(clearNightUnlockAt: true));
+    }
+    _syncCountdownTimer();
     notifyListeners();
   }
 
   void simulateNextDay() {
-    if (currentDay < totalCommitmentDays) {
-      currentDay += 1;
+    if (completedTodayCount == 0) {
+      _consecutiveMissedDays = math.min(
+        maxConsecutiveMissedDays,
+        _consecutiveMissedDays + 1,
+      );
+      if (_consecutiveMissedDays >= maxConsecutiveMissedDays) {
+        _isAccountLocked = true;
+      }
     }
-    morningDone = false;
-    nightDone = false;
-    _countedFullDayToday = false;
-    nightUnlockAt = null;
-    _stopCountdownTicker();
+    _currentDay = math.min(totalCommitmentDays, _currentDay + 1);
+    _nightUnlockAt = null;
+    _syncCountdownTimer();
+
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.updateProfile(
+          currentDay: _currentDay,
+          consecutiveMissedDays: _consecutiveMissedDays,
+          isAccountLocked: _isAccountLocked,
+          clearNightUnlockAt: true,
+        ),
+      );
+    }
     notifyListeners();
   }
 
   void triggerDemoLockout() {
-    _stopCountdownTicker();
-    consecutiveMissedDays = maxConsecutiveMissedDays;
+    _consecutiveMissedDays = maxConsecutiveMissedDays;
+    _isAccountLocked = true;
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.updateProfile(
+          consecutiveMissedDays: _consecutiveMissedDays,
+          isAccountLocked: true,
+        ),
+      );
+    }
     notifyListeners();
   }
 
   void resetDemoAccount() {
-    currentDay = 1;
-    streakDays = 0;
-    consecutiveMissedDays = 0;
-    morningDone = false;
-    nightDone = false;
-    _countedFullDayToday = false;
-    nightUnlockAt = null;
-    _stopCountdownTicker();
-    entries.clear();
-    missedSurveys.clear();
+    _consecutiveMissedDays = 0;
+    _isAccountLocked = false;
+    if (isCloudMode) {
+      unawaited(
+        SupabaseSync.updateProfile(
+          consecutiveMissedDays: 0,
+          isAccountLocked: false,
+        ),
+      );
+    }
     notifyListeners();
   }
 
   @override
   void dispose() {
-    _stopCountdownTicker();
+    _countdownTimer?.cancel();
+    _authSub?.cancel();
     super.dispose();
   }
 }
