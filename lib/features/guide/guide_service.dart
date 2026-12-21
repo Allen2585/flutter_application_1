@@ -41,7 +41,7 @@ class GuideException implements Exception {
 class GuideService {
   const GuideService._();
 
-  static const String _functionName = 'spiritual-guide';
+  static const String _functionName = 'hyper-endpoint';
 
   static Map<String, dynamic> buildContext(SteadfastStore store) {
     final nameParts = store.userProfile.fullName.trim().split(RegExp(r'\s+'));
@@ -139,13 +139,19 @@ class GuideService {
       );
     } on FunctionException catch (e) {
       final details = e.details;
-      if (details is Map && details['error'] is String) {
-        throw GuideException((details['error'] as String).trim());
+      String? serverMsg;
+      if (details is Map) {
+        serverMsg = (details['error'] ?? details['message'] ?? details['msg'])
+            ?.toString()
+            .trim();
+      } else if (details is String && details.trim().isNotEmpty) {
+        serverMsg = details.trim();
       }
+      final fallback = e.reasonPhrase?.trim().isNotEmpty == true
+          ? e.reasonPhrase!.trim()
+          : 'Unknown error';
       throw GuideException(
-        e.reasonPhrase?.trim().isNotEmpty == true
-            ? 'Guide unavailable: ${e.reasonPhrase}'
-            : 'Could not reach the spiritual guide right now.',
+        'Guide error (${e.status}): ${serverMsg?.isNotEmpty == true ? serverMsg : fallback}',
       );
     } on GuideException {
       rethrow;
