@@ -10,6 +10,7 @@ import 'features/account/admin_inbox_screen.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/checkin/celebration_overlay.dart';
 import 'features/checkin/checkin_models.dart';
+import 'features/guide/guide_tab.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -197,7 +198,7 @@ class _MainShellState extends State<_MainShell> {
       case 2:
         return _LibraryTab(store: widget.store);
       case 3:
-        return _GuideTab(store: widget.store);
+        return GuideTab(store: widget.store);
       default:
         return _ProfileTab(
           store: widget.store,
@@ -1227,121 +1228,6 @@ class _LibraryTab extends StatelessWidget {
               }).toList(),
             );
           },
-        ),
-      ],
-    );
-  }
-}
-
-class _GuideTab extends StatelessWidget {
-  const _GuideTab({required this.store});
-  final SteadfastStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: [
-        Text(
-          'Spiritual AI Companion',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Choose your tradition for grounded, honest encouragement aligned to your faith.',
-          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: FaithTradition.values.map((tradition) {
-              final selected = store.faith == tradition;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: () => store.updateFaith(tradition),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.emerald.withValues(alpha: 0.2)
-                          : AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: selected ? AppColors.emerald : AppColors.border,
-                      ),
-                    ),
-                    child: Text(
-                      tradition.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: selected
-                            ? AppColors.emeraldBright
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _SurfaceCard(
-          borderColor: AppColors.emerald.withValues(alpha: 0.35),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                store.faith.label.toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: AppColors.emeraldBright,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                store.faith.subtitle,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  store.faith.dailyReflection,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textPrimary,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Live AI chat securely connects through Supabase Edge Functions in Milestone 4.',
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-              ),
-            ],
-          ),
         ),
       ],
     );
