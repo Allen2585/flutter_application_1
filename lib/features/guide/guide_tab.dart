@@ -26,7 +26,14 @@ class _GuideTabState extends State<GuideTab> {
   final ScrollController _scrollCtrl = ScrollController();
 
   bool _isSending = false;
+  bool _isLoadingHistory = true;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
 
   @override
   void dispose() {
@@ -46,22 +53,68 @@ class _GuideTabState extends State<GuideTab> {
     });
   }
 
+  Future<void> _loadHistory() async {
+    try {
+      final saved = await GuideService.loadHistory();
+      if (!mounted) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(saved);
+      });
+      if (saved.isNotEmpty) _scrollToBottom();
+    } on GuideException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingHistory = false);
+      }
+    }
+  }
+
+  Future<void> _persistMessage(GuideMessage message) async {
+    try {
+      await GuideService.saveMessage(message);
+    } on GuideException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.surfaceElevated,
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              e.message,
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+        );
+    }
+  }
+
   Future<void> _sendPrompt([String? presetText]) async {
     final text = (presetText ?? _inputCtrl.text).trim();
-    if (text.isEmpty || _isSending) return;
+    if (text.isEmpty || _isSending || _isLoadingHistory) return;
 
     FocusScope.of(context).unfocus();
     if (presetText == null) _inputCtrl.clear();
 
+    final userMessage = GuideMessage(
+      role: 'user',
+      content: text,
+      timestamp: DateTime.now(),
+    );
+
     setState(() {
       _errorMessage = null;
       _isSending = true;
-      _messages.add(
-        GuideMessage(role: 'user', content: text, timestamp: DateTime.now()),
-      );
+      _messages.add(userMessage);
     });
     _scrollToBottom();
 
+    await _persistMessage(userMessage);
+    if (!mounted) return;
     await _requestReply();
   }
 
@@ -82,17 +135,17 @@ class _GuideTabState extends State<GuideTab> {
         history: _messages,
       );
       if (!mounted) return;
+      final assistantMessage = GuideMessage(
+        role: 'assistant',
+        content: reply.text,
+        timestamp: DateTime.now(),
+        isCrisis: reply.isCrisis,
+      );
       setState(() {
-        _messages.add(
-          GuideMessage(
-            role: 'assistant',
-            content: reply.text,
-            timestamp: DateTime.now(),
-            isCrisis: reply.isCrisis,
-          ),
-        );
+        _messages.add(assistantMessage);
       });
       _scrollToBottom();
+      await _persistMessage(assistantMessage);
     } on GuideException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -103,11 +156,53 @@ class _GuideTabState extends State<GuideTab> {
     }
   }
 
-  void _clearChat() {
-    setState(() {
-      _messages.clear();
-      _errorMessage = null;
-    });
+  Future<void> _clearChat() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.surfaceElevated,
+        title: const Text(
+          'Clear saved conversation?',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: const Text(
+          'This removes your saved Guide chat history from your account.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Clear',
+              style: TextStyle(
+                color: AppColors.rose,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await GuideService.clearHistory();
+      if (!mounted) return;
+      setState(() {
+        _messages.clear();
+        _errorMessage = null;
+      });
+    } on GuideException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    }
   }
 
   void _selectFaith(FaithTradition tradition) {
@@ -183,7 +278,9 @@ class _GuideTabState extends State<GuideTab> {
               if (_messages.isNotEmpty)
                 IconButton(
                   tooltip: 'Clear conversation',
-                  onPressed: _isSending ? null : _clearChat,
+                  onPressed: (_isSending || _isLoadingHistory)
+                      ? null
+                      : _clearChat,
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     color: AppColors.textSecondary,
@@ -240,7 +337,13 @@ class _GuideTabState extends State<GuideTab> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: _messages.isEmpty
+            child: _isLoadingHistory
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.emeraldBright,
+                    ),
+                  )
+                : _messages.isEmpty
                 ? _EmptyGuideState(
                     faith: faith,
                     starterPrompts: _starterPrompts,
@@ -349,7 +452,9 @@ class _GuideTabState extends State<GuideTab> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed: _isSending ? null : () => _sendPrompt(),
+                    onPressed: (_isSending || _isLoadingHistory)
+                        ? null
+                        : () => _sendPrompt(),
                     child: _isSending
                         ? const SizedBox(
                             width: 18,

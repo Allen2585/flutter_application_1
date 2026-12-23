@@ -11,6 +11,7 @@ import 'features/auth/auth_screen.dart';
 import 'features/checkin/celebration_overlay.dart';
 import 'features/checkin/checkin_models.dart';
 import 'features/guide/guide_tab.dart';
+import 'features/support/support_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +46,7 @@ class _SteadfastAppState extends State<SteadfastApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Steadfast',
+      title: 'Steadfast by LightStudio',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       home: ListenableBuilder(
@@ -1269,6 +1270,44 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         AccountHubSection(store: store),
+        const SizedBox(height: AppSpacing.md),
+        _SurfaceCard(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: AppColors.emerald.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.volunteer_activism_rounded,
+                color: AppColors.emeraldBright,
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Support Steadfast by LightStudio',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+            subtitle: const Text(
+              'Voluntary tip to help keep the app free for everyone',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMuted,
+            ),
+            onTap: () {
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const SupportPage()));
+            },
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
         _SurfaceCard(
           borderColor: failedEvents > 0

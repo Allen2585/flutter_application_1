@@ -21,6 +21,19 @@ class GuideMessage {
   bool get isUser => role == 'user';
 
   Map<String, String> toJson() => {'role': role, 'content': content};
+  factory GuideMessage.fromJson(Map<String, dynamic> json) {
+    final role = json['role'] == 'user' ? 'user' : 'assistant';
+    final rawTime = json['created_at'];
+    final parsedTime = rawTime is String
+        ? DateTime.tryParse(rawTime)?.toLocal()
+        : null;
+    return GuideMessage(
+      role: role,
+      content: (json['content'] ?? '').toString(),
+      timestamp: parsedTime ?? DateTime.now(),
+      isCrisis: json['is_crisis'] == true,
+    );
+  }
 }
 
 class GuideReply {
@@ -42,6 +55,69 @@ class GuideService {
   const GuideService._();
 
   static const String _functionName = 'hyper-endpoint';
+  static const String _tableName = 'guide_messages';
+  static const int _historyLimit = 100;
+
+  static Future<List<GuideMessage>> loadHistory() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return [];
+
+    try {
+      final rows = await client
+          .from(_tableName)
+          .select('role, content, is_crisis, created_at')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(_historyLimit);
+
+      return rows
+          .map<GuideMessage>(
+            (row) => GuideMessage.fromJson(Map<String, dynamic>.from(row)),
+          )
+          .toList()
+          .reversed
+          .toList();
+    } catch (_) {
+      throw const GuideException(
+        'Could not load your saved conversation right now.',
+      );
+    }
+  }
+
+  static Future<void> saveMessage(GuideMessage message) async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await client.from(_tableName).insert({
+        'user_id': user.id,
+        'role': message.role,
+        'content': message.content,
+        'is_crisis': message.isCrisis,
+        'created_at': message.timestamp.toUtc().toIso8601String(),
+      });
+    } catch (_) {
+      throw const GuideException(
+        'Message sent, but it could not be saved to your history.',
+      );
+    }
+  }
+
+  static Future<void> clearHistory() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await client.from(_tableName).delete().eq('user_id', user.id);
+    } catch (_) {
+      throw const GuideException(
+        'Could not clear your saved conversation right now.',
+      );
+    }
+  }
 
   static Map<String, dynamic> buildContext(SteadfastStore store) {
     final nameParts = store.userProfile.fullName.trim().split(RegExp(r'\s+'));
