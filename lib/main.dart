@@ -12,10 +12,12 @@ import 'features/checkin/celebration_overlay.dart';
 import 'features/checkin/checkin_models.dart';
 import 'features/guide/guide_tab.dart';
 import 'features/support/support_page.dart';
+import 'features/library/library_page.dart';
+import 'features/splash/splash_gate.dart';
+import 'core/notification_service.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await SupabaseSync.initialize();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -24,7 +26,15 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  runApp(const SteadfastApp());
+  runApp(
+    SplashGate(
+      initTask: () async {
+        await SupabaseSync.initialize();
+        await NotificationService.instance.init();
+      },
+      child: const SteadfastApp(),
+    ),
+  );
 }
 
 class SteadfastApp extends StatefulWidget {
@@ -197,7 +207,7 @@ class _MainShellState extends State<_MainShell> {
       case 1:
         return _HistoryTab(store: widget.store);
       case 2:
-        return _LibraryTab(store: widget.store);
+        return const LibraryPage();
       case 3:
         return GuideTab(store: widget.store);
       default:

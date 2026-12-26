@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/notification_service.dart';
 import '../../core/app_theme.dart';
 import '../../core/supabase_sync.dart';
 
@@ -872,6 +873,11 @@ class SteadfastStore extends ChangeNotifier {
           requireAppPin: settingsRow['require_app_pin'] == true,
         );
       }
+      NotificationService.instance.syncSchedules(
+        enabled: _settings.pushNotifications,
+        morningReminder: _settings.morningReminder,
+        nightReminder: _settings.nightReminder,
+      );
 
       _entries
         ..clear()
@@ -1496,6 +1502,12 @@ class SteadfastStore extends ChangeNotifier {
 
   void updateSettings(AppSettings updated, {required String changeNote}) {
     _settings = updated;
+
+    NotificationService.instance.syncSchedules(
+      enabled: updated.pushNotifications,
+      morningReminder: updated.morningReminder,
+      nightReminder: updated.nightReminder,
+    );
 
     if (isCloudMode) {
       unawaited(

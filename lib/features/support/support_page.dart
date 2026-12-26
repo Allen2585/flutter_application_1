@@ -9,7 +9,7 @@ class SupportPage extends StatelessWidget {
 
   /// Replace with your live Selar Show Love, Flutterwave Donations, or Paystack link.
   static const String _donationUrl =
-      'https://selar.com/showlove/your-handle-here';
+      'https://selar.com/showlove/steadfastbylightstudio?currency=USD';
 
   /// Optional: fill these in if you also want to display a direct transfer card.
   /// Leave empty ('') to hide the section.
