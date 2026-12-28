@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_theme.dart';
@@ -56,7 +57,7 @@ class _SteadfastAppState extends State<SteadfastApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Steadfast by LightStudio',
+      title: 'Steadfast',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       home: ListenableBuilder(
@@ -1318,155 +1319,160 @@ class _ProfileTab extends StatelessWidget {
             },
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        _SurfaceCard(
-          borderColor: failedEvents > 0
-              ? AppColors.rose.withValues(alpha: 0.45)
-              : AppColors.emerald.withValues(alpha: 0.35),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF132230), AppColors.surface],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.fact_check_rounded,
-                    color: AppColors.emeraldBright,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'OWNER TOOLS · VALIDATION INBOX',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: AppColors.emeraldBright,
+        if (kDebugMode) ...[
+          const SizedBox(height: AppSpacing.md),
+          _SurfaceCard(
+            borderColor: failedEvents > 0
+                ? AppColors.rose.withValues(alpha: 0.45)
+                : AppColors.emerald.withValues(alpha: 0.35),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF132230), AppColors.surface],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.fact_check_rounded,
+                      color: AppColors.emeraldBright,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'OWNER TOOLS · VALIDATION INBOX',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                          color: AppColors.emeraldBright,
+                        ),
                       ),
                     ),
-                  ),
-                  if (failedEvents > 0)
-                    _StatusPill(
-                      icon: Icons.error_outline_rounded,
-                      label: '$failedEvents failed',
-                      color: AppColors.rose,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Inspect every sign-up check, sign-in attempt, profile update, setting change, survey answer, and payment card validation.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
+                    if (failedEvents > 0)
+                      _StatusPill(
+                        icon: Icons.error_outline_rounded,
+                        label: '$failedEvents failed',
+                        color: AppColors.rose,
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '$totalEvents event(s)  ·  $failedEvents failed  ·  $totalSurveys survey answer(s)',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.emerald,
-                    foregroundColor: AppColors.background,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: onOpenInbox,
-                  icon: const Icon(Icons.inbox_rounded, size: 18),
-                  label: const Text(
-                    'Open Validation & Survey Inbox',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                const SizedBox(height: 8),
+                const Text(
+                  'Inspect every sign-up check, sign-in attempt, profile update, setting change, survey answer, and payment card validation.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _SurfaceCard(
-          borderColor: AppColors.amber.withValues(alpha: 0.3),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'MILESTONE 1 TEST CONTROLS',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: AppColors.amber,
+                const SizedBox(height: 10),
+                Text(
+                  '$totalEvents event(s)  ·  $failedEvents failed  ·  $totalSurveys survey answer(s)',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Preview every 3D motion state, the Night countdown lock, and the 10-day lockout vault right now (removed before launch).',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: store.nightDone
-                        ? null
-                        : onStartTenSecondCountdown,
-                    icon: const Icon(Icons.timer_rounded, size: 16),
-                    label: const Text('10s Night Countdown'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: store.nightDone ? null : onUnlockNightNow,
-                    icon: const Icon(Icons.lock_open_rounded, size: 16),
-                    label: const Text('Unlock Night Now'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => onPreviewOutcome(DayOutcome.complete),
-                    child: const Text('2/2 Celebration'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => onPreviewOutcome(DayOutcome.partial),
-                    child: const Text('1/2 Encouragement'),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => onPreviewOutcome(DayOutcome.missed),
-                    child: const Text('0/2 Missed Survey'),
-                  ),
-                  OutlinedButton(
-                    onPressed: store.simulateNextDay,
-                    child: Text('Next Day (Day ${store.currentDay + 1})'),
-                  ),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.rose,
-                      side: BorderSide(
-                        color: AppColors.rose.withValues(alpha: 0.5),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.emerald,
+                      foregroundColor: AppColors.background,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: store.triggerDemoLockout,
-                    child: const Text('Test 10-Day Lock'),
+                    onPressed: onOpenInbox,
+                    icon: const Icon(Icons.inbox_rounded, size: 18),
+                    label: const Text(
+                      'Open Validation & Survey Inbox',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.md),
+          _SurfaceCard(
+            borderColor: AppColors.amber.withValues(alpha: 0.3),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'MILESTONE 1 TEST CONTROLS',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    color: AppColors.amber,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Preview every 3D motion state, the Night countdown lock, and the 10-day lockout vault right now (removed before launch).',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: store.nightDone
+                          ? null
+                          : onStartTenSecondCountdown,
+                      icon: const Icon(Icons.timer_rounded, size: 16),
+                      label: const Text('10s Night Countdown'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: store.nightDone ? null : onUnlockNightNow,
+                      icon: const Icon(Icons.lock_open_rounded, size: 16),
+                      label: const Text('Unlock Night Now'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => onPreviewOutcome(DayOutcome.complete),
+                      child: const Text('2/2 Celebration'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => onPreviewOutcome(DayOutcome.partial),
+                      child: const Text('1/2 Encouragement'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => onPreviewOutcome(DayOutcome.missed),
+                      child: const Text('0/2 Missed Survey'),
+                    ),
+                    OutlinedButton(
+                      onPressed: store.simulateNextDay,
+                      child: Text('Next Day (Day ${store.currentDay + 1})'),
+                    ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.rose,
+                        side: BorderSide(
+                          color: AppColors.rose.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      onPressed: store.triggerDemoLockout,
+                      child: const Text('Test 10-Day Lock'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -199,6 +199,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       },
       displaySettings: EpubDisplaySettings(
         flow: EpubFlow.scrolled,
+        manager: EpubManager.continuous,
+        spread: EpubSpread.none,
+        snap: false,
         fontSize: _fontSize.round(),
         theme: EpubTheme.light(),
       ),
